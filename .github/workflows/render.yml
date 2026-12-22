@@ -1,0 +1,71 @@
+name: Render Tideframe
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Render mode
+        required: true
+        default: draft
+        type: choice
+        options:
+          - test
+          - draft
+          - final
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install FFmpeg and Arabic fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fontconfig
+          fc-cache -f >/dev/null
+          fc-list :lang=ar | head -5
+          test -n "$(fc-list :lang=ar)" || { echo 'No Arabic font installed'; exit 1; }
+          command -v google-chrome || command -v chromium || command -v chromium-browser
+
+      - name: Install Three.js
+        run: npm install --prefix .runtime --no-save --ignore-scripts --no-audit --no-fund three@0.186.0
+
+      - name: Prepare Chrome wrapper
+        run: |
+          mkdir -p .bin
+          cat > .bin/chrome <<'EOF'
+          #!/bin/sh
+          exec google-chrome --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox "$@"
+          EOF
+          chmod +x .bin/chrome
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+
+      - name: Preflight (no render)
+        run: |
+          node --check scripts/episode.mjs
+          node --check scripts/stage.mjs
+          node scripts/preflight.mjs
+
+      - name: Doctor
+        run: node scripts/make.mjs doctor --isolated-host
+
+      - name: Render
+        run: node scripts/make.mjs "${{ inputs.mode }}" --isolated-host
+
+      - name: Upload render
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tideframe-${{ inputs.mode }}-${{ github.run_number }}
+          path: exports/
+          if-no-files-found: warn
+          retention-days: 14
