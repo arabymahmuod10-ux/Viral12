@@ -24,7 +24,7 @@ export const hits=[
 ]
 // Fly-through boundaries get motion blur; dissolves a whisper; cuts none.
 const FT=[66,190,340,512,657,817,910,1099,1256,1407]
-const DZ=[247,590,1013,1185,1327,1487,1570]
+const DZ=[247,590,1013,1185,1327,1570]
 export const shutter=f=>{
  for(const b of FT)if(f>b-7&&f<b)return .22
  for(const b of DZ)if(f>b-4&&f<b+4)return .1
@@ -37,7 +37,7 @@ const R=[[0,66],[66,132],[132,190],[190,247],[247,340],[340,433],[433,512],[512,
 
 export function build(api){
  const {root,scene,cam,light,practical,sunLight,keeper,group,ball,box,cyl,ring,rod,curve,
-  bubble,glow,shadow,mesh,mat,lit,step,cl,mix,pi,tau,sin,cos,ease,spring}=api
+  bubble,glow,shadow,mesh,mat,lit,step,cl,mix,pi,tau,sin,cos,ease,spring,V,reach}=api
  light(0,0,1);sunLight.color.set(0xfff1d6)
 
  const BLUE=0x2563eb,GRAY=0x9aa3ad,GREEN=0x22a55b,YELLOW=0xf7b500,ORANGE=0xf97316,
@@ -70,7 +70,14 @@ export function build(api){
   return f
  }
  const pose=(f,o={})=>f.pose({left:o.l??.22,right:o.r??.22,look:o.look||0,pitch:o.pitch||0,
-  tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0,blink:o.blink})
+  tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0,blink:o.blink,
+  travel:o.travel??0,heading:o.heading??0,strideEnd:o.strideEnd??0,walk:o.walk??0,run:!!o.run})
+ // Straight-lane travel on the keeper rig (BUILD.md): position is a pure
+ // function of travel; heading in radians, strideEnd is the total travel.
+ const lane=(f,x0,z0,heading,travel,strideEnd,walk,run=false)=>{
+  f.a.position.set(x0+sin(heading)*travel,0,z0+cos(heading)*travel)
+  f.a.rotation.y=heading
+  return {travel,heading,strideEnd,walk,run}}
 
  // ---- prop helpers ----
  function tape(parent,x,y,z,w,ry=0){
@@ -141,7 +148,8 @@ export function build(api){
   box(g,0x3f7d4e,-3.4,1.1,-3.4,1.6,2.2,1.2);box(g,0x3f7d4e,3.6,1.4,-3.6,2,2.8,1.2)
   return(p,f,t)=>{pose(ghost,{l:.5+.2*sin(t*2),r:.5-.2*sin(t*2),tilt:.08*sin(t*1.6)})
    ghost.q.position.y=2.78+.09*sin(t*2.6);ghost.q.rotation.y=.5*sin(t*1.8)
-   pose(det,{look:mix(-.9,.55,ease(p)),shock:step(.45,.8,p),l:.3,r:2.5*step(.5,.85,p),aim:1})
+   pose(det,{...lane(det,-2.5,.9,pi/2,1.3*step(.05,.5,p),1.3,step(.05,.15,p)*(1-step(.45,.55,p))),
+    look:mix(-.9,.55,ease(p)),shock:step(.45,.8,p),l:.3,r:2.5*step(.5,.85,p),aim:1})
    tapes.forEach((tp,i)=>{tp.visible=p>i*.13;tp.position.y=1.05-i*.06+.05*sin(t*3+i)})}
  })
  // L2 — orbit the faceless head
@@ -149,7 +157,8 @@ export function build(api){
   const ghost=B('ghost',0,-.6)
   for(let i=0;i<7;i++)ball(g,lit(0xbfd9ff,1.2),-3+i,3.6+(i%3)*.5,-4.2,.045)
   tape(g,0,.85,.9,4.4)
-  return(p,f,t)=>{pose(ghost,{l:.65,r:.65,look:.85*sin(p*tau),tilt:.12*sin(t*2)})
+  return(p,f,t)=>{pose(ghost,{...lane(ghost,0,-.2,0,.7*step(.1,.45,p),.7,step(.1,.2,p)*(1-step(.42,.52,p))),
+    l:.65,r:.65,look:.85*sin(p*tau),tilt:.12*sin(t*2)})
    ghost.q.rotation.y=t*1.4;ghost.q.position.y=2.78+.1*sin(t*3)}
  })
  // L3 — robbery shadow, open safe, tape drops (no blood)
@@ -176,7 +185,9 @@ export function build(api){
   for(const[c,x,y,w,h]of lands){const b=box(map,c,x,y,.07,w,h,.05);b.rotation.z=x*.2}
   const pins=[[-1.15,.55],[.75,.8],[-.15,-.7]].map(([x,y])=>{
    const pin=group(map,x,y+.9,.35);ball(pin,lit(RED,1.5),0,.32,0,.17);rod(pin,0xdbeafe,[0,.2,0],[0,-.25,0],.035);return pin})
-  return(p,f,t)=>{pose(det,{r:2.6,aim:1,look:.5,shock:step(.7,1,p)})
+  return(p,f,t)=>{pose(det,{...lane(det,-2.6,-.4,1.9,3.07*step(.05,.6,p),3.07,step(.05,.12,p)*(1-step(.55,.65,p))),
+    r:2.6,aim:1,look:.5,shock:step(.7,1,p)})
+   reach(det,1,V(g.position.x+.3,1.6,-1.9),.7*step(.65,.85,p))
    pins.forEach((pin,i)=>{const q=ease(step(.12+i*.24,.34+i*.24,p))
     pin.position.y=[.55,.8,-.7][i]+.9*(1-q);pin.scale.setScalar(1+.35*sin(q*pi))})}
  })
@@ -200,7 +211,8 @@ export function build(api){
   return p=>{const q=step(.18,.42,p),up=step(.55,.85,p)
    stamp.position.y=mix(2.3,1.02,ease(q))+up*1.1;stamp.rotation.z=.1*sin(q*pi)
    cracks.forEach((c,i)=>c.visible=p>.42+i*.05)
-   pose(det,{r:2.3-1.6*up,aim:1,shock:step(.45,.75,p),angry:.4*step(.5,.8,p),look:.25})}
+   pose(det,{...lane(det,-2.0,-1.5,pi/2,1.05*step(.05,.35,p),1.05,step(.05,.12,p)*(1-step(.32,.42,p))),
+    r:2.3-1.6*up,aim:1,shock:step(.45,.75,p),angry:.4*step(.5,.8,p),look:.25})}
  })
  // L7 — detectives sweep crates and doors with flashlights
  shot(6,0x24365e,0x1d2a47,{eye:[-2.6,1.9,6],eye2:[2.6,1.9,6],aim:[-1.4,1.4,-1.6],aim2:[1.4,1.4,-1.6],fov:46},(g,B)=>{
@@ -211,9 +223,15 @@ export function build(api){
    const d=group(fr,-.62,0,0);box(d,i%2?0x7a5a38:0x6b4c2e,.62,1.5,.05,1.24,3,.1);ball(d,0xf7b500,1.05,1.45,.14,.06)
    doors.push(d)}
   const crates=[]
-  for(let i=0;i<5;i++){const c=box(g,i%2?0xb07a45:0x96683a,-2.4+i*1.25,.42,-1.9+(i%2)*.7,.85,.85,.85);crates.push(c)}
+  for(let i=0;i<5;i++){const c=box(g,i%2?0xb07a45:0x96683a,-2.4+i*1.25,.42,-1.9+(i%2)*.7,.85,.85,.85);c.userData.x=-2.4+i*1.25;c.userData.z=-1.9+(i%2)*.7;crates.push(c)}
   const beams=[glow(g,0xffd98a,-1.2,1.7,.2,1.9,.55),glow(g,0xffd98a,1.1,1.7,-.3,1.9,.55)]
-  return(p,f,t)=>{pose(d1,{r:1.5,aim:1,look:.7*sin(t*2.2)});pose(d2,{l:1.5,aim:1,look:-.7*sin(t*2.2+1)})
+  const nearCrate=ax=>{let bi=0,bd=1e9;crates.forEach((c,ci)=>{const d=Math.abs(ax-c.userData.x);if(d<bd){bd=d;bi=ci}});return{x:crates[bi].userData.x,z:crates[bi].userData.z,w:cl(.7*(1-bd/1.4),0,.7)}}
+  return(p,f,t)=>{
+   const tr=3.6*step(.05,.85,p),wk=step(.05,.12,p)*(1-step(.82,.92,p))
+   pose(d1,{...lane(d1,-2.6,-.7,pi/2,tr,3.6,wk),r:1.5,aim:1,look:.7*sin(t*2.2)})
+   let c1=nearCrate(-2.6+tr);reach(d1,1,V(g.position.x+c1.x,1.15,c1.z),c1.w)
+   pose(d2,{...lane(d2,2.4,-.7,-pi/2,tr,3.6,wk),l:1.5,aim:1,look:-.7*sin(t*2.2+1)})
+   let c2=nearCrate(2.4-tr);reach(d2,0,V(g.position.x+c2.x,1.15,c2.z),c2.w)
    doors.forEach((d,i)=>d.rotation.y=-1.5*step(.1+i*.22,.4+i*.22,p))
    crates.forEach((c,i)=>{c.rotation.z=.5*step(.2+i*.12,.5+i*.12,p);c.position.y=.42+.25*sin(step(.2+i*.12,.5+i*.12,p)*pi)})
    beams[0].position.x=-1.2+.9*sin(t*2.2);beams[1].position.x=1.1-.9*sin(t*2.2+1)}
@@ -224,7 +242,7 @@ export function build(api){
   poster(g,.2,2.05,-2.6,1.25)
   const bills=[]
   for(let i=0;i<42;i++){const b=box(g,i%3?0x7ee2a0:0x4caf6d,-1.3+(i*1.93)%3.2,3.6,-1.5+(i%5)*.22,.52,.05,.3);bills.push(b)}
-  return(p,f,t)=>{pose(det,{r:2.6,aim:1,look:.45,happy:.5})
+  return(p,f,t)=>{pose(det,{...lane(det,-3.0,-.6,pi/2,.9*step(.05,.3,p),.9,step(.05,.12,p)*(1-step(.27,.37,p))),r:2.6,aim:1,look:.45,happy:.5})
    bills.forEach((b,i)=>{const q=((p*1.6+i/42)%1);b.position.y=mix(4.1,.16+Math.floor(i/9)*.09,ease(q))
     b.rotation.set(q*5+i,q*3,i);b.visible=p>.05})}
  })
@@ -240,7 +258,8 @@ export function build(api){
   const frame=screen(g,0,1.9,2.6,3.4,4.6,0x0a1626);frame.visible=false // solid box would occlude the shot
   return(p,f,t)=>{hour.rotation.z=-p*tau*2;min.rotation.z=-p*tau*14
    stack.userData.items.forEach((b,i)=>b.visible=p>i/12)
-   pose(det,{pitch:.55+.12*sin(t*1.4),l:.5,r:.5,tilt:.18,blink:.85})}
+   pose(det,{...lane(det,-.8,-2.6,0,.9*step(.05,.35,p),.9,step(.05,.12,p)*(1-step(.32,.42,p))),
+    pitch:.55+.12*sin(t*1.4),l:.5,r:.5,tilt:.18,blink:.85})}
  })
  // L10 — empty CCTV wall, head meets desk
  shot(9,0x1e2a44,0x182238,{eye:[0,2.1,6.6],eye2:[0,1.9,4.6],aim:[0,1.8,-2],aim2:[-.6,1.3,-1.2],fov:44},(g,B)=>{
@@ -253,7 +272,8 @@ export function build(api){
    const scan=box(s,lit(0x7ee2ff,1.4),0,.5,.1,1.9,.05,.02);scans.push(scan)}
   return(p,f,t)=>{scans.forEach((s,i)=>s.position.y=.55-1.1*((t*.7+i*.17)%1))
    const bang=Math.max(0,sin(t*5.2))**3
-   pose(det,{pitch:.18+.5*bang,l:.7,r:.7,shock:.4,angry:.5})}
+   pose(det,{...lane(det,-.7,-2.4,0,.8*step(.05,.3,p),.8,step(.05,.12,p)*(1-step(.27,.37,p))),
+    pitch:.18+.5*bang,l:.7,r:.7,shock:.4,angry:.5})}
  })
  // L11 — asylum seeker fingerprints the form
  shot(10,0xf2e3c6,0xa87f57,{eye:[-1.6,1.9,5.8],eye2:[.75,1.35,2.4],aim:[-.4,1.5,-1],aim2:[.75,1.05,-.7],fov:42},(g,B)=>{
@@ -266,7 +286,9 @@ export function build(api){
   const pad=cyl(g,0x1f2937,1.65,.9,-.55,.3,.07)
   return p=>{const press=step(.2,.5,p)
    rings.forEach((r,i)=>{const q=step(.25+i*.07,.55+i*.07,p);r.scale.set(q,q*1.35,1);r.visible=q>0})
-   pose(man,{r:mix(.4,1.35,press),aim:1,pitch:.35,look:.4,shock:.3*step(.6,.9,p)})
+   pose(man,{...lane(man,-1.7,-1.35,1.2,2.1*step(.05,.55,p),2.1,step(.05,.12,p)*(1-step(.52,.62,p))),
+    r:mix(.4,1.35,press),aim:1,pitch:.35,look:.4,shock:.3*step(.6,.9,p)})
+   reach(man,1,V(g.position.x+.55,.95,-.62),press)
    pose(det,{look:.55,pitch:.25,r:.9,aim:1})}
  })
  // L12 — device screams red: the ghost
@@ -283,16 +305,19 @@ export function build(api){
   return(p,f,t)=>{const on=step(.22,.4,p),pulse=on*(.55+.45*sin(t*14))
    ghostIcon.position.y=mix(-1.1,-.05,ease(on));ghostIcon.visible=on>0
    alarm.material.opacity=.65*pulse
-   pose(det,{shock:on,l:2.5*on,r:2.5*on,look:-.6,say:.7*on})}
+   pose(det,{...lane(det,2.4,-1.2,-pi/2,.95*step(.05,.3,p),.95,step(.05,.12,p)*(1-step(.27,.37,p))),
+    shock:on,l:2.5*on,r:2.5*on,look:-.6,say:.7*on})}
  })
  // L13 — detective looks man / poster / man; shrug
  shot(12,0xf2e3c6,0xa87f57,{eye:[0,1.95,6.2],eye2:[0,1.95,5],aim:[0,1.6,-1.4],aim2:[0,1.6,-1.4],fov:44},(g,B)=>{
   const det=B('det',0,-1.2,0),man=B('asylum',2.15,-1.35,-.3)
   poster(g,-2.2,2,-2.7,1.05)
   return(p,f,t)=>{const look=sin(t*4.6)
-   pose(det,{look:look*.95,shock:.75,l:.9,r:.9,tilt:.14*look})
+   pose(det,{...lane(det,-.6,-1.2,pi/2,.6*step(.05,.3,p),.6,step(.05,.12,p)*(1-step(.27,.37,p))),
+    look:look*.95,shock:.75,l:.9,r:.9,tilt:.14*look})
    const shrug=.5+.5*sin(t*3.4)
-   pose(man,{l:1.15+.55*shrug,r:1.15+.55*shrug,tilt:.16*sin(t*3.4),happy:.25})}
+   pose(man,{...lane(man,2.7,-1.35,-pi/2,.55*step(.05,.3,p),.55,step(.05,.12,p)*(1-step(.27,.37,p))),
+    l:1.15+.55*shrug,r:1.15+.55*shrug,tilt:.16*sin(t*3.4),happy:.25})}
  })
  // L14 — dolly-zoom on the detective, background stretches
  shot(13,0x7ec8f7,0x5b8c5a,{eye:[0,1.95,4.6],eye2:[0,1.95,2.5],aim:[0,1.85,-1],aim2:[0,1.85,-1],fov:56,fov2:30},(g,B)=>{
@@ -301,7 +326,8 @@ export function build(api){
   for(let i=0;i<6;i++){const b=box(g,[RED,TEAL,0xffd23f,BLUE,PINK,0x7c5cff][i],-3.4+i*1.36,1.5,-4,1,3,.5);bg.push(b)}
   tape(g,0,.8,.6,5)
   return(p,f,t)=>{bg.forEach((b,i)=>{b.scale.x=1+2.6*p;b.position.x=(-3.4+i*1.36)*(1+.55*p)})
-   pose(det,{shock:.9,look:.12*sin(t*7),tilt:.1*sin(t*5),l:1.1,r:1.1,say:.4})}
+   pose(det,{...lane(det,0,-2.2,0,1.2*step(.05,.35,p),1.2,step(.05,.12,p)*(1-step(.32,.42,p))),
+    shock:.9,look:.12*sin(t*7),tilt:.1*sin(t*5),l:1.1,r:1.1,say:.4})}
  })
  // L15 — flashback panels, a swab in every scene
  shot(14,0x33415e,0x2a3550,{eye:[0,1.9,7],eye2:[0,1.8,2.2],aim:[0,1.5,-2],aim2:[0,1.5,-3],fov:46},(g,B)=>{
@@ -313,7 +339,8 @@ export function build(api){
    const hand=ball(pn,0xf2c49b,.55,1.55,.45,.17,.14,.2)
    const sw=swab(pn,.55,1.75,.5,.62,.7)
    panels.push({pn,sw,hand})}
-  return(p,f,t)=>{pose(det,{r:2.5,aim:1,look:.5,shock:.5});pose(sus,{l:.9,r:.9,look:-.4})
+  return(p,f,t)=>{pose(det,{...lane(det,-2.6,-.4,pi/2,.7*step(.05,.3,p),.7,step(.05,.12,p)*(1-step(.27,.37,p))),r:2.5,aim:1,look:.5,shock:.5})
+   pose(sus,{...lane(sus,2.8,-2.6,-pi/2,.6*step(.05,.3,p),.6,step(.05,.12,p)*(1-step(.27,.37,p))),l:.9,r:.9,look:-.4})
    panels.forEach(({pn,sw},i)=>{pn.position.z=-2.2-i*1.1+1.5*p;sw.rotation.z=.7+.25*sin(t*4+i*2)})}
  })
  // L16 — the swab, centre stage, orbit
@@ -324,7 +351,8 @@ export function build(api){
   cyl(g,0x334155,0,.14,-1,1.15,.28)
   for(let i=0;i<18;i++)ball(g,lit(0xfff2c2,1.2),-3+(i*1.71)%6,.6+(i*.97)%3.4,-3.4+(i%3)*.6,.04)
   return(p,f,t)=>{hero.rotation.y=t*.9;hero.position.y=1.85+.12*sin(t*2.2)
-   pose(det,{pitch:-.32,look:.45,shock:.65,l:.8,r:1.6,aim:1})}
+   pose(det,{...lane(det,-2.6,-.4,pi/2,.7*step(.05,.3,p),.7,step(.05,.12,p)*(1-step(.27,.37,p))),
+    pitch:-.32,look:.45,shock:.65,l:.8,r:1.6,aim:1})}
  })
  // L17 — germs flee the sterilising steam
  shot(16,0xbfe8e2,0x7fb5ad,{eye:[0,1.9,6],eye2:[.8,2,3.2],aim:[0,1.7,-1],aim2:[.8,1.9,-1],fov:42},(g,B)=>{
@@ -372,7 +400,9 @@ export function build(api){
    packs.forEach((pk,i)=>{pk.position.x=-3.2+((i*.85+t*1.15)%6.6)})
    const fall=ease(step(.55,.85,p))
    q.position.y=2.85-fall*2.2;q.position.x=1.65+fall*.9;q.rotation.z=fall*2.4
-   pose(worker,{l:1.2+.5*sin(t*5),r:1.2-.5*sin(t*5),aim:1,happy:.35,pitch:.18})}
+   pose(worker,{...lane(worker,-1.2,-1.35,pi/2,2.85*step(.05,.5,p),2.85,step(.05,.12,p)*(1-step(.48,.58,p))),
+    l:1.2+.5*sin(t*5),r:1.2-.5*sin(t*5),aim:1,happy:.35,pitch:.18})
+   reach(worker,1,V(g.position.x+1.65,1.15,-1.5),.6*step(.55,.7,p))}
  })
  // L20 — she just goes to work: door, bag on hook, innocent smile
  shot(19,0xffe3b3,0x9a6b45,{eye:[0,1.9,6.2],eye2:[.4,1.9,4.4],aim:[0,1.6,-1.6],aim2:[.3,1.6,-1.4],fov:44},(g,B)=>{
@@ -386,7 +416,9 @@ export function build(api){
   const belt=group(g,2.3,0,-.6);box(belt,0x334155,0,.82,0,2.6,.16,1)
   for(let i=0;i<3;i++){const pk=box(belt,0xe0f2fe,-.8+i*.8,1.05,0,.55,.28,.4)}
   return(p,f,t)=>{door.rotation.y=-1.7*ease(step(.05,.45,p));bag.rotation.z=.28*sin(t*2.4)*step(.3,.6,p)
-   pose(worker,{happy:.9,l:.65,r:1.7*step(.35,.65,p),look:.3,pitch:-.05})}
+   pose(worker,{...lane(worker,-1.55,-2.85,1.458,3.57*step(.05,.6,p),3.57,step(.05,.12,p)*(1-step(.55,.65,p))),
+    happy:.9,l:.65,r:1.7*step(.35,.65,p),look:.3,pitch:-.05})
+   reach(worker,1,V(g.position.x+2.35,1.95,-2.45),.8*step(.65,.8,p))}
  })
  // L21 — years: detectives run, cut to tea
  shot(20,0x8fd0f5,0x6aa84f,{eye:[0,1.9,6.4],eye2:[0,1.9,5.2],aim:[0,1.5,-1.4],aim2:[0,1.5,-1.4],fov:45},(g,B)=>{
@@ -406,11 +438,12 @@ export function build(api){
    runG.visible=!tea;teaG.visible=tea
    d1.a.visible=d2.a.visible=!tea;worker.a.visible=tea
    if(!tea){stripes.forEach((s,i)=>s.position.x=-4.6+((i*1.15+t*4.4)%9.2))
-    pose(d1,{l:1.5+1.1*sin(t*10),r:1.5-1.1*sin(t*10),pitch:.28,shock:.4})
-    pose(d2,{l:1.5-1.1*sin(t*10+1),r:1.5+1.1*sin(t*10+1),pitch:.28,shock:.4})}
+    pose(d1,{...lane(d1,-3.4,-1.1,pi/2,6.8*step(0,.52,p),6.8,1,true),l:1.5+1.1*sin(t*10),r:1.5-1.1*sin(t*10),pitch:.28,shock:.4})
+    pose(d2,{...lane(d2,-3.0,-2.2,pi/2,5.6*step(.08,.52,p),5.6,1,true),l:1.5-1.1*sin(t*10+1),r:1.5+1.1*sin(t*10+1),pitch:.28,shock:.4})}
    else{hand.rotation.z=-t*2.2
     steam.forEach((s,i)=>{const q=(t*.6+i/5)%1;s.position.y=1.28+q*.75;s.position.x=-.55+.12*sin(t*3+i);s.scale.setScalar(.05+q*.09)})
-    pose(worker,{happy:.85,r:1.55,aim:1,look:-.45,pitch:.12})}}
+    pose(worker,{happy:.85,r:1.55,aim:1,look:-.45,pitch:.12})
+    reach(worker,1,V(g.position.x-.55,1.12,-.7),.85)}}
  })
  // L22 — open a fresh swab, dive into cotton, loop to L1 framing
  shot(21,0x7ec8f7,0x5b8c5a,{eye:[0,1.9,6.8],eye2:[.25,2,3.1],aim:[0,1.6,-1.1],aim2:[0,1.9,-1.1],fov:44},(g,B)=>{
@@ -426,8 +459,8 @@ export function build(api){
    flap.rotation.x=-2.2*open;hero.position.y=.15+open*.85;hero.rotation.z=.3*open
    cotton.forEach((c,i)=>{c.visible=dive>0;c.scale.setScalar(.1+dive*(.5+(i%4)*.22))
     c.position.z=1.6-dive*1.15})
-   pose(ghost,{l:.5,r:.5,tilt:.08*sin(t*1.6)});ghost.q.rotation.y=.5*sin(t*1.8)
-   pose(det,{look:.55,shock:.8,r:2.5,aim:1})}
+   pose(ghost,{...lane(ghost,0,-1.5,0,.25*step(.05,.3,p),.25,step(.05,.12,p)*(1-step(.27,.37,p))),l:.5,r:.5,tilt:.08*sin(t*1.6)});ghost.q.rotation.y=.5*sin(t*1.8)
+   pose(det,{...lane(det,-2.3,.75,pi/2,.55*step(.05,.3,p),.55,step(.05,.12,p)*(1-step(.27,.37,p))),look:.55,shock:.8,r:2.5,aim:1})}
  })
 
  return (f,t)=>{
