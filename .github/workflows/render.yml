@@ -39,15 +39,20 @@ jobs:
       - name: Install Three.js
         run: npm install --prefix .runtime --no-save --ignore-scripts --no-audit --no-fund three@0.186.0
 
-      - name: Prepare Chrome wrapper
+      - name: Install Chromium for WebGL
         run: |
+          npm install --prefix .runtime-browser --no-save --ignore-scripts --no-audit --no-fund playwright-core@latest
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/.browsers" node .runtime-browser/node_modules/playwright-core/cli.js install --with-deps chromium
+          CHROME_BIN="$(find "$PWD/.browsers" -path '*chrome-linux64/chrome' -type f | head -1)"
+          test -n "$CHROME_BIN"
           mkdir -p .bin
-          cat > .bin/chrome <<'EOF'
+          cat > .bin/chrome <<EOF
           #!/bin/sh
-          exec google-chrome --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox "$@"
+          exec "$CHROME_BIN" --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox "\$@"
           EOF
           chmod +x .bin/chrome
           echo "$PWD/.bin" >> "$GITHUB_PATH"
+          .bin/chrome --version
 
       - name: Preflight (no render)
         run: |
