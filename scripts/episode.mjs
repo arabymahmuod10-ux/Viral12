@@ -1,0 +1,457 @@
+// Heilbronn phantom — 22-shot performance. 55.11s voice at 30fps.
+// ceil(55.11*30)=1654 frames (55.133s) so the voice is fully covered.
+// Deterministic: every pose is a pure function of frame. No music; voice muxed later.
+export const frames=1654
+// [start, exclusive end, caption, emphasis] — captions from the shot list.
+export const words=[
+ [6,62,'40 جريمة',1],[72,128,'مين دي؟'],
+ [138,186,'سرقة.. قتل'],[196,243,'3 دول',1],
+ [253,336,'DNA',1],[346,429,'أكيد؟'],
+ [439,508,'الشبح',1],[518,586,'300 ألف',1],
+ [596,653,'آلاف الساعات'],[663,719,'ولا أثر'],
+ [729,813,'راجل؟'],[823,906,'الشبح!',1],
+ [916,958,'إزاي؟'],[968,1009,'الغلط فين'],
+ [1019,1095,'ركّز'],[1105,1181,'العصاية!',1],
+ [1191,1252,'متعقمة'],[1262,1323,'DNA لسه',1],
+ [1333,1403,'هي دي',1],[1413,1483,'شغلها بس'],
+ [1493,1566,'سنين'],[1576,1646,'تاني!',1]
+]
+export const notes=[]
+export const hits=[
+ [40,'click'],[210,'click'],[224,'click'],[238,'click'],[392,'click'],
+ [556,'wash'],[700,'click'],[862,'peep'],[1080,'wash'],[1188,'wash'],
+ [1400,'click'],[1608,'click']
+]
+// Fly-through boundaries get motion blur; dissolves a whisper; cuts none.
+const FT=[66,190,340,512,657,817,910,1099,1256,1407]
+const DZ=[247,590,1013,1185,1327,1487,1570]
+export const shutter=f=>{
+ for(const b of FT)if(f>b-7&&f<b)return .22
+ for(const b of DZ)if(f>b-4&&f<b+4)return .1
+ return 0
+}
+// Shot frame ranges (scene bounds from voice silences, split mid-scene).
+const R=[[0,66],[66,132],[132,190],[190,247],[247,340],[340,433],[433,512],[512,590],
+ [590,657],[657,723],[723,817],[817,910],[910,962],[962,1013],[1013,1099],[1099,1185],
+ [1185,1256],[1256,1327],[1327,1407],[1407,1487],[1487,1570],[1570,1654]]
+
+export function build(api){
+ const {root,scene,cam,light,practical,sunLight,keeper,group,ball,box,cyl,ring,rod,curve,
+  bubble,glow,shadow,mesh,mat,lit,step,cl,mix,pi,tau,sin,cos,ease,spring}=api
+ light(0,0,1);sunLight.color.set(0xfff1d6)
+
+ const BLUE=0x2563eb,GRAY=0x9aa3ad,GREEN=0x22a55b,YELLOW=0xf7b500,ORANGE=0xf97316,
+  WHITE=0xfff7e8,BLACK=0x141824,RED=0xe63946,TEAL=0x12b5a5,PINK=0xff7bac,CREAM=0xffe8c2
+
+ // ---- cast helpers (bean cast: one colour + one accessory, static feet) ----
+ function bean(parent,kind,x,z,ry=0){
+  const paint={det:BLUE,ghost:GRAY,asylum:GREEN,worker:YELLOW,suspect:ORANGE}[kind]
+  const f=keeper(parent,kind==='det',paint)
+  f.a.position.set(x,0,z);f.a.rotation.y=ry
+  if(kind!=='det')f.hat.visible=false
+  if(kind==='ghost'){
+   ball(f.head,GRAY,0,0,.02,.56,.54,.52)               // faceless mask
+   const q=group(f.a,0,2.78,0);f.q=q
+   curve(q,lit(0xffd23f,1.6),[[-.17,.16,0],[-.16,.36,0],[.05,.44,0],[.19,.3,0],[.1,.12,0],[0,.02,0]],.055)
+   ball(q,lit(0xffd23f,1.6),0,-.24,0,.075)
+  }
+  if(kind==='worker'){                                 // hairnet
+   ring(f.head,WHITE,0,.3,-.05,.46,.035,true)
+   for(let i=0;i<8;i++){const a=i*tau/8;ball(f.head,WHITE,.4*sin(a),.34,.4*cos(a)-.05,.05)}
+  }
+  if(kind==='asylum'){                                 // paper file
+   const p=box(f.body,WHITE,0,.22,.36,.52,.68,.045);p.rotation.x=-.12
+   for(let i=0;i<4;i++)box(p,0x8a93a3,0,.28-i*.17,.6,.72,.07,.1)
+  }
+  if(kind==='suspect'){                                // number placard
+   const p=box(f.body,WHITE,0,.3,.35,.56,.44,.04)
+   rod(p,BLACK,[-.05,.28,.6],[-.05,-.28,.6],.07);rod(p,BLACK,[-.16,.12,.6],[-.05,.28,.6],.06)
+  }
+  return f
+ }
+ const pose=(f,o={})=>f.pose({left:o.l??.22,right:o.r??.22,look:o.look||0,pitch:o.pitch||0,
+  tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0})
+
+ // ---- prop helpers ----
+ function tape(parent,x,y,z,w,ry=0){
+  const g=group(parent,x,y,z);g.rotation.y=ry
+  for(let s of[-1,1]){cyl(g,0x334155,s*w/2,-y+.55,0,.035,1.1);ball(g,RED,s*w/2,-y+1.12,0,.06)}
+  const n=Math.max(4,Math.round(w/.42))
+  for(let i=0;i<n;i++)box(g,i%2?BLACK:0xffd23f,-w/2+(i+.5)*w/n,0,0,w/n+.01,.17,.03)
+  return g
+ }
+ function swab(parent,x,y,z,s=1,rz=0){
+  const g=group(parent,x,y,z);g.rotation.z=rz;g.scale.setScalar(s)
+  rod(g,WHITE,[0,-.85,0],[0,.85,0],.045)
+  for(const e of[-1,1]){ball(g,WHITE,0,e*.95,0,.17,.24,.17)
+   for(let i=0;i<7;i++){const a=i*2.4;ball(g,0xffffff,.11*sin(a),e*.95+.13*cos(a*1.7),.11*cos(a),.085)}}
+  return g
+ }
+ function dna(parent,x,y,z,s=1){
+  const g=group(parent,x,y,z);g.scale.setScalar(s)
+  for(let i=0;i<15;i++){const yy=-1.15+i*.165,a=i*.62
+   ball(g,lit(0x38e1ff,1.5),.34*sin(a),yy,.34*cos(a),.095)
+   ball(g,lit(0xff5d8f,1.5),.34*sin(a+pi),yy,.34*cos(a+pi),.095)
+   if(i%2===0)rod(g,0xdbeafe,[.34*sin(a),yy,.34*cos(a)],[.34*sin(a+pi),yy,.34*cos(a+pi)],.03)}
+  glow(g,0x38e1ff,0,0,0,2.6,.35)
+  return g
+ }
+ function poster(parent,x,y,z,s=1){
+  const g=group(parent,x,y,z);g.scale.setScalar(s)
+  box(g,WHITE,0,0,0,1.25,1.7,.06);box(g,RED,0,.68,.045,1.25,.3,.03)
+  ball(g,GRAY,0,.12,.06,.34,.38,.1);box(g,GRAY,0,-.48,.06,.72,.55,.08)
+  curve(g,lit(0xffd23f,1.4),[[-.11,.32,.14],[-.1,.47,.14],[.06,.52,.14],[.14,.4,.14],[.05,.26,.14],[0,.18,.14]],.04)
+  ball(g,lit(0xffd23f,1.4),0,-.02,.14,.05)
+  for(let i=0;i<3;i++)box(g,0x9aa3ad,0,-.72-i*.13,.05,.8-i*.15,.06,.03)
+  return g
+ }
+ function screen(parent,x,y,z,w,h,c=0x0b2239){
+  const g=group(parent,x,y,z)
+  box(g,0x1f2937,0,0,0,w+.12,h+.12,.09);g.userData.face=box(g,lit(c,1.1),0,0,.055,w,h,.03)
+  return g
+ }
+ function desk(parent,x,z,w=2.4){
+  const g=group(parent,x,0,z)
+  box(g,0x8a5a33,0,.78,0,w,.09,1);for(const sx of[-1,1])box(g,0x6f4525,sx*(w/2-.12),.37,0,.12,.74,.85)
+  return g
+ }
+ function files(parent,x,y,z,n=6){
+  const g=group(parent,x,y,z),cols=[RED,TEAL,0xffd23f,BLUE,PINK,0x7c5cff]
+  const items=[]
+  for(let i=0;i<n;i++){const b=box(g,cols[i%6],(i%3-1)*.05,i*.13,0,.62,.12,.45);b.rotation.y=(i%3-1)*.14;items.push(b)}
+  g.userData.items=items;return g
+ }
+
+ const shots=[]
+ function shot(i,wall,floor,camSpec,buildFn){
+  const g=group(root,i*16,0,0)
+  box(g,floor,0,-.06,-1,16,.12,13)
+  box(g,wall,0,3.4,-4.6,16,7.2,.25)
+  const figs=[]
+  const B=(kind,x,z,ry)=>{const f=bean(g,kind,x,z,ry);figs.push(f);return f}
+  const update=buildFn(g,B)||(()=>{})
+  shots.push({g,figs,camSpec,update,x:i*16})
+ }
+
+ // L1 — ghost behind multiplying police tape, detective turns
+ shot(0,0x7ec8f7,0x5b8c5a,{eye:[0,1.9,7.2],eye2:[.4,2,3.4],aim:[0,1.7,-1],aim2:[0,1.9,-1],fov:44},(g,B)=>{
+  const ghost=B('ghost',0,-1.2),det=B('det',-1.7,.9,.5)
+  const tapes=[]
+  for(let i=0;i<5;i++)tapes.push(tape(g,0,1.05-i*.06,.7-i*1.15,3.4+i*1.7))
+  box(g,0x3f7d4e,-3.4,1.1,-3.4,1.6,2.2,1.2);box(g,0x3f7d4e,3.6,1.4,-3.6,2,2.8,1.2)
+  return(p,f,t)=>{pose(ghost,{l:.5+.2*sin(t*2),r:.5-.2*sin(t*2),tilt:.08*sin(t*1.6)})
+   ghost.q.position.y=2.78+.09*sin(t*2.6);ghost.q.rotation.y=.5*sin(t*1.8)
+   pose(det,{look:mix(-.9,.55,ease(p)),shock:step(.45,.8,p),l:.3,r:2.5*step(.5,.85,p),aim:1})
+   tapes.forEach((tp,i)=>{tp.visible=p>i*.13;tp.position.y=1.05-i*.06+.05*sin(t*3+i)})}
+ })
+ // L2 — orbit the faceless head
+ shot(1,0x2b3a67,0x27324d,{orbit:[0,1.95,-.6],r:2.3,r2:1.9,h:2.1,h2:1.85,a0:-1.15,a1:1.15,fov:42},(g,B)=>{
+  const ghost=B('ghost',0,-.6)
+  for(let i=0;i<7;i++)ball(g,lit(0xbfd9ff,1.2),-3+i,3.6+(i%3)*.5,-4.2,.045)
+  tape(g,0,.85,.9,4.4)
+  return(p,f,t)=>{pose(ghost,{l:.65,r:.65,look:.85*sin(p*tau),tilt:.12*sin(t*2)})
+   ghost.q.rotation.y=t*1.4;ghost.q.position.y=2.78+.1*sin(t*3)}
+ })
+ // L3 — robbery shadow, open safe, tape drops (no blood)
+ shot(2,0xf2c894,0x8a6a4a,{eye:[-2.2,1.8,5.6],eye2:[1.6,1.7,4.6],aim:[-.6,1.5,-1.6],aim2:[.8,1.3,-1.6],fov:44},(g,B)=>{
+  const sil=group(g,-1.7,0,-4.25)
+  ball(sil,0x3a3f4a,0,2.05,0,.5,.56,.12);box(sil,0x3a3f4a,0,1.05,0,1.05,1.5,.12)
+  curve(sil,lit(0xffd23f,1.3),[[-.15,2.5,.1],[-.14,2.72,.1],[.08,2.78,.1],[.2,2.62,.1],[.06,2.46,.1],[0,2.38,.1]],.05)
+  ball(sil,lit(0xffd23f,1.3),0,2.2,.1,.06)
+  const safe=group(g,1.5,0,-2.4)
+  box(safe,0x334155,0,1,0,1.7,2,1.1);box(safe,0x111827,0,1,.56,1.3,1.6,.06)
+  const door=group(safe,-.65,1,.6);box(door,0x475569,.65,0,0,1.3,1.6,.1)
+  ring(door,0xf7b500,.95,0,.09,.26,.05);ball(door,0xf7b500,.95,0,.1,.07)
+  for(let i=0;i<5;i++)box(safe,0x7ee2a0,-.35+(i%3)*.35,.55+Math.floor(i/3)*.3,.62,.3,.16,.2)
+  const drop=tape(g,0,3.6,-.6,5.6)
+  return p=>{door.rotation.y=-1.9*ease(step(.15,.7,p));sil.position.x=-1.7+.5*sin(p*pi)
+   drop.position.y=mix(3.6,1.05,ease(step(.45,1,p)))}
+ })
+ // L4 — crane over map, three pins slam
+ shot(3,0xa8dcff,0x6aa84f,{eye:[0,1.2,6.4],eye2:[0,4.6,5.2],aim:[0,1.2,-1.4],aim2:[0,1.7,-1.8],fov:46},(g,B)=>{
+  const det=B('det',-2.1,-.2,.35)
+  const map=group(g,.3,1.55,-2.2);map.rotation.x=-.32
+  box(map,0xf7ead1,0,0,0,4.6,2.9,.1)
+  const lands=[[0x8fd18b,-1.1,.5,1.5,1.1],[0xf2c14e,.7,.75,1.7,.9],[0xf49ac1,-.2,-.75,2,1],[0x7ec8f7,1.5,-.6,1.2,.8]]
+  for(const[c,x,y,w,h]of lands){const b=box(map,c,x,y,.07,w,h,.05);b.rotation.z=x*.2}
+  const pins=[[-1.15,.55],[.75,.8],[-.15,-.7]].map(([x,y])=>{
+   const pin=group(map,x,y+.9,.35);ball(pin,lit(RED,1.5),0,.32,0,.17);rod(pin,0xdbeafe,[0,.2,0],[0,-.25,0],.035);return pin})
+  return(p,f,t)=>{pose(det,{r:2.6,aim:1,look:.5,shock:step(.7,1,p)})
+   pins.forEach((pin,i)=>{const q=ease(step(.12+i*.24,.34+i*.24,p))
+    pin.position.y=[.55,.8,-.7][i]+.9*(1-q);pin.scale.setScalar(1+.35*sin(q*pi))})}
+ })
+ // L5 — DNA macro, camera climbs the helix
+ shot(4,0x10203f,0x0c1830,{orbit:[0,1.9,-1],r:3.4,r2:2.5,h:.7,h2:3.1,a0:-.9,a1:1.5,fov:44},(g,B)=>{
+  const helix=dna(g,0,1.9,-1,1.25)
+  for(let i=0;i<26;i++)ball(g,lit(i%2?0x38e1ff:0xff5d8f,1.3),-3.4+(i*1.37)%6.8,.4+(i*.83)%3.8,-3.6+(i%4)*.5,.05)
+  return(p,f,t)=>{helix.rotation.y=t*1.1;helix.position.y=1.9+.14*sin(t*2)}
+ })
+ // L6 — stamp of certainty cracks
+ shot(5,0xf7d9a8,0x9a6b45,{eye:[0,2,5.8],eye2:[-.9,2.15,3],aim:[0,1.2,-.8],aim2:[-.9,1.95,-.8],fov:42},(g,B)=>{
+  const det=B('det',-.95,-1.5,.1)
+  desk(g,.35,-.55,3.2)
+  const paper=box(g,WHITE,.75,.86,-.5,1.5,.04,1.05);paper.rotation.y=-.15
+  ring(g,lit(RED,1.2),.75,.9,-.5,.34,.045,true)
+  const stamp=group(g,.75,2.3,-.5)
+  cyl(stamp,0x8a5a33,0,.42,0,.11,.55);ball(stamp,0xa06a3d,0,.78,0,.17)
+  box(stamp,RED,0,0,0,.95,.22,.7)
+  const cracks=[]
+  for(let i=0;i<5;i++){const c=rod(g,BLACK,[.45+i*.14,.905,-.75+(i%2)*.35],[.6+i*.13,.905,-.35-(i%2)*.2],.018);cracks.push(c)}
+  return p=>{const q=step(.18,.42,p),up=step(.55,.85,p)
+   stamp.position.y=mix(2.3,1.02,ease(q))+up*1.1;stamp.rotation.z=.1*sin(q*pi)
+   cracks.forEach((c,i)=>c.visible=p>.42+i*.05)
+   pose(det,{r:2.3-1.6*up,aim:1,shock:step(.45,.75,p),angry:.4*step(.5,.8,p),look:.25})}
+ })
+ // L7 — detectives sweep crates and doors with flashlights
+ shot(6,0x24365e,0x1d2a47,{eye:[-2.6,1.9,6],eye2:[2.6,1.9,6],aim:[-1.4,1.4,-1.6],aim2:[1.4,1.4,-1.6],fov:46},(g,B)=>{
+  const d1=B('det',-1.8,-.4,.7),d2=B('det',1.7,-.9,-.6)
+  const doors=[]
+  for(let i=0;i<3;i++){const fr=group(g,-2.6+i*2.6,0,-3.4)
+   box(fr,0x5b4632,0,1.5,-.1,1.5,3.1,.18)
+   const d=group(fr,-.62,0,0);box(d,i%2?0x7a5a38:0x6b4c2e,.62,1.5,.05,1.24,3,.1);ball(d,0xf7b500,1.05,1.45,.14,.06)
+   doors.push(d)}
+  const crates=[]
+  for(let i=0;i<5;i++){const c=box(g,i%2?0xb07a45:0x96683a,-2.4+i*1.25,.42,-1.9+(i%2)*.7,.85,.85,.85);crates.push(c)}
+  const beams=[glow(g,0xffd98a,-1.2,1.7,.2,1.9,.55),glow(g,0xffd98a,1.1,1.7,-.3,1.9,.55)]
+  return(p,f,t)=>{pose(d1,{r:1.5,aim:1,look:.7*sin(t*2.2)});pose(d2,{l:1.5,aim:1,look:-.7*sin(t*2.2+1)})
+   doors.forEach((d,i)=>d.rotation.y=-1.5*step(.1+i*.22,.4+i*.22,p))
+   crates.forEach((c,i)=>{c.rotation.z=.5*step(.2+i*.12,.5+i*.12,p);c.position.y=.42+.25*sin(step(.2+i*.12,.5+i*.12,p)*pi)})
+   beams[0].position.x=-1.2+.9*sin(t*2.2);beams[1].position.x=1.1-.9*sin(t*2.2+1)}
+ })
+ // L8 — wanted poster, money pile grows
+ shot(7,0x8fd0f5,0x6aa84f,{eye:[0,1,6.2],eye2:[0,1.7,4.8],aim:[0,.9,-1.8],aim2:[0,2.1,-1.8],fov:44},(g,B)=>{
+  const det=B('det',-2.1,-.6,.45)
+  poster(g,.2,2.05,-2.6,1.25)
+  const bills=[]
+  for(let i=0;i<42;i++){const b=box(g,i%3?0x7ee2a0:0x4caf6d,-1.3+(i*1.93)%3.2,3.6,-1.5+(i%5)*.22,.52,.05,.3);bills.push(b)}
+  return(p,f,t)=>{pose(det,{r:2.6,aim:1,look:.45,happy:.5})
+   bills.forEach((b,i)=>{const q=((p*1.6+i/42)%1);b.position.y=mix(4.1,.16+Math.floor(i/9)*.09,ease(q))
+    b.rotation.set(q*5+i,q*3,i);b.visible=p>.05})}
+ })
+ // L9 — time-lapse clock, files bury the sleeping detective
+ shot(8,0x33415e,0x2a3550,{eye:[0,2,6.4],eye2:[.3,1.9,4.2],aim:[0,1.5,-1.2],aim2:[0,1.4,-1.2],fov:44},(g,B)=>{
+  const det=B('det',-.8,-1.7,0)
+  desk(g,-.5,-.7,3)
+  const clock=group(g,1.9,2.9,-3.6)
+  cyl(clock,WHITE,0,0,0,.78,.1).rotation.x=pi/2;ring(clock,BLACK,0,0,.07,.78,.06)
+  const hour=group(clock,0,0,.1),min=group(clock,0,0,.12)
+  rod(hour,BLACK,[0,0,0],[0,.42,0],.045);rod(min,RED,[0,0,0],[0,.64,0],.03)
+  const stack=files(g,.75,.86,-.75,11)
+  const frame=screen(g,0,1.9,2.6,3.4,4.6,0x0a1626);frame.userData.face.visible=false
+  return(p,f,t)=>{hour.rotation.z=-p*tau*2;min.rotation.z=-p*tau*14
+   stack.userData.items.forEach((b,i)=>b.visible=p>i/12)
+   pose(det,{pitch:.55+.12*sin(t*1.4),l:.5,r:.5,tilt:.18,blink:.85})}
+ })
+ // L10 — empty CCTV wall, head meets desk
+ shot(9,0x1e2a44,0x182238,{eye:[0,2.1,6.6],eye2:[0,1.9,4.6],aim:[0,1.8,-2],aim2:[-.6,1.3,-1.2],fov:44},(g,B)=>{
+  const det=B('det',-.7,-1.6,0)
+  desk(g,-.5,-.65,2.8)
+  const scans=[]
+  for(let r=0;r<2;r++)for(let c=0;c<3;c++){
+   const s=screen(g,-2.3+c*2.3,3.15-r*1.55,-3.9,1.95,1.3,r||c?0x12324d:0x1d4a5f)
+   box(s,0x9fd8ef,-.55,-.32,.09,.5,.35,.02);box(s,0x9fd8ef,.62,-.42,.09,.42,.5,.02)
+   const scan=box(s,lit(0x7ee2ff,1.4),0,.5,.1,1.9,.05,.02);scans.push(scan)}
+  return(p,f,t)=>{scans.forEach((s,i)=>s.position.y=.55-1.1*((t*.7+i*.17)%1))
+   const bang=Math.max(0,sin(t*5.2))**3
+   pose(det,{pitch:.18+.5*bang,l:.7,r:.7,shock:.4,angry:.5})}
+ })
+ // L11 — asylum seeker fingerprints the form
+ shot(10,0xf2e3c6,0xa87f57,{eye:[-1.6,1.9,5.8],eye2:[.75,1.35,2.4],aim:[-.4,1.5,-1],aim2:[.75,1.05,-.7],fov:42},(g,B)=>{
+  const man=B('asylum',-1.15,-1.1,.25),det=B('det',-2.5,-1.3,.5)
+  desk(g,.45,-.7,3.1)
+  const paper=box(g,WHITE,.78,.87,-.68,1.35,.04,1);paper.rotation.y=-.1
+  const print=group(g,.78,.91,-.68);print.rotation.x=-pi/2
+  const rings=[]
+  for(let i=0;i<6;i++){const r=ring(print,0x334155,0,0,i*.004,.09+i*.055,.016);r.scale.y=1.35;rings.push(r)}
+  const pad=cyl(g,0x1f2937,1.65,.9,-.55,.3,.07)
+  return p=>{const press=step(.2,.5,p)
+   rings.forEach((r,i)=>{const q=step(.25+i*.07,.55+i*.07,p);r.scale.set(q,q*1.35,1);r.visible=q>0})
+   pose(man,{r:mix(.4,1.35,press),aim:1,pitch:.35,look:.4,shock:.3*step(.6,.9,p)})
+   pose(det,{look:.55,pitch:.25,r:.9,aim:1})}
+ })
+ // L12 — device screams red: the ghost
+ shot(11,0x2b2440,0x241e36,{eye:[-1.4,1.9,5.4],eye2:[1.5,2,4.4],aim:[-.9,1.6,-1.4],aim2:[1.3,1.8,-1.2],fov:44},(g,B)=>{
+  const det=B('det',1.45,-1.2,-.3)
+  desk(g,-.9,-.8,2.6)
+  const dev=screen(g,-.9,1.95,-1.7,1.9,1.55,0x3d0a12)
+  const ghostIcon=group(dev,0,-.15,.12)
+  ball(ghostIcon,GRAY,0,.28,0,.3,.34,.07);box(ghostIcon,GRAY,0,-.22,0,.62,.5,.06)
+  curve(ghostIcon,lit(0xffd23f,1.6),[[-.1,.5,.08],[-.09,.66,.08],[.05,.7,.08],[.13,.58,.08],[.04,.44,.08],[0,.37,.08]],.035)
+  ball(ghostIcon,lit(0xffd23f,1.6),0,.24,.08,.045)
+  const alarm=glow(g,RED,-.9,2,-1.2,3.2,.0)
+  cyl(g,0x475569,-.9,.95,-1.7,.09,.7)
+  return(p,f,t)=>{const on=step(.22,.4,p),pulse=on*(.55+.45*sin(t*14))
+   ghostIcon.position.y=mix(-1.1,-.05,ease(on));ghostIcon.visible=on>0
+   alarm.material.opacity=.65*pulse
+   pose(det,{shock:on,l:2.5*on,r:2.5*on,look:-.6,say:.7*on})}
+ })
+ // L13 — detective looks man / poster / man; shrug
+ shot(12,0xf2e3c6,0xa87f57,{eye:[0,1.95,6.2],eye2:[0,1.95,5],aim:[0,1.6,-1.4],aim2:[0,1.6,-1.4],fov:44},(g,B)=>{
+  const det=B('det',0,-1.2,0),man=B('asylum',2.15,-1.35,-.3)
+  poster(g,-2.2,2,-2.7,1.05)
+  return(p,f,t)=>{const look=sin(t*4.6)
+   pose(det,{look:look*.95,shock:.75,l:.9,r:.9,tilt:.14*look})
+   const shrug=.5+.5*sin(t*3.4)
+   pose(man,{l:1.15+.55*shrug,r:1.15+.55*shrug,tilt:.16*sin(t*3.4),happy:.25})}
+ })
+ // L14 — dolly-zoom on the detective, background stretches
+ shot(13,0x7ec8f7,0x5b8c5a,{eye:[0,1.95,4.6],eye2:[0,1.95,2.5],aim:[0,1.85,-1],aim2:[0,1.85,-1],fov:56,fov2:30},(g,B)=>{
+  const det=B('det',0,-1,0)
+  const bg=[]
+  for(let i=0;i<6;i++){const b=box(g,[RED,TEAL,0xffd23f,BLUE,PINK,0x7c5cff][i],-3.4+i*1.36,1.5,-4,1,3,.5);bg.push(b)}
+  tape(g,0,.8,.6,5)
+  return(p,f,t)=>{bg.forEach((b,i)=>{b.scale.x=1+2.6*p;b.position.x=(-3.4+i*1.36)*(1+.55*p)})
+   pose(det,{shock:.9,look:.12*sin(t*7),tilt:.1*sin(t*5),l:1.1,r:1.1,say:.4})}
+ })
+ // L15 — flashback panels, a swab in every scene
+ shot(14,0x33415e,0x2a3550,{eye:[0,1.9,7],eye2:[0,1.8,2.2],aim:[0,1.5,-2],aim2:[0,1.5,-3],fov:46},(g,B)=>{
+  const det=B('det',-1.9,-.2,.6),sus=B('suspect',2.2,-2.6,-.3)
+  const panels=[]
+  for(let i=0;i<3;i++){const pn=group(g,(i-1)*2.5,0,-2.2-i*1.1)
+   box(pn,[0x7ec8f7,0xf2c14e,0xf49ac1][i],0,1.9,-.7,2.2,3.4,.16)
+   tape(pn,0,1.05,.25,2.1)
+   const hand=ball(pn,0xf2c49b,.55,1.55,.45,.17,.14,.2)
+   const sw=swab(pn,.55,1.75,.5,.62,.7)
+   panels.push({pn,sw,hand})}
+  return(p,f,t)=>{pose(det,{r:2.5,aim:1,look:.5,shock:.5});pose(sus,{l:.9,r:.9,look:-.4})
+   panels.forEach(({pn,sw},i)=>{pn.position.z=-2.2-i*1.1+1.5*p;sw.rotation.z=.7+.25*sin(t*4+i*2)})}
+ })
+ // L16 — the swab, centre stage, orbit
+ shot(15,0x141c33,0x10182a,{orbit:[0,1.8,-1],r:4.2,r2:3.4,h:2,h2:2.3,a0:-.8,a1:.8,fov:42},(g,B)=>{
+  const det=B('det',-1.9,-.4,.55)
+  const hero=swab(g,0,1.85,-1,1.55,.5)
+  glow(g,0xfff2c2,0,2.1,-.7,4.6,.5)
+  cyl(g,0x334155,0,.14,-1,1.15,.28)
+  for(let i=0;i<18;i++)ball(g,lit(0xfff2c2,1.2),-3+(i*1.71)%6,.6+(i*.97)%3.4,-3.4+(i%3)*.6,.04)
+  return(p,f,t)=>{hero.rotation.y=t*.9;hero.position.y=1.85+.12*sin(t*2.2)
+   pose(det,{pitch:-.32,look:.45,shock:.65,l:.8,r:1.6,aim:1})}
+ })
+ // L17 — germs flee the sterilising steam
+ shot(16,0xbfe8e2,0x7fb5ad,{eye:[0,1.9,6],eye2:[.8,2,3.2],aim:[0,1.7,-1],aim2:[.8,1.9,-1],fov:42},(g,B)=>{
+  const hero=swab(g,.2,1.8,-1,1.35,1.15)
+  const germs=[]
+  for(let i=0;i<9;i++){const gm=group(g,-.6+(i%3)*.7,1.2+Math.floor(i/3)*.65,-.5)
+   ball(gm,i%2?0x7ed957:0xb388ff,0,0,0,.21,.18,.18)
+   for(let k=0;k<7;k++){const a=k*tau/7;rod(gm,i%2?0x4c9a3f:0x7c5cff,[0,0,0],[.3*sin(a),.3*cos(a),.08*sin(a*2)],.028)}
+   ball(gm,WHITE,-.07,.05,.16,.05);ball(gm,WHITE,.07,.05,.16,.05)
+   germs.push(gm)}
+  const steam=[]
+  for(let i=0;i<14;i++){const s=ball(g,0xffffff,-1.6+(i*1.13)%3.4,.5,-.6+(i%3)*.4,.2);steam.push(s)}
+  return(p,f,t)=>{hero.rotation.y=.4*sin(t*1.6)
+   germs.forEach((gm,i)=>{const q=ease(step(.15,.85,p)),dir=i%2?1:-1
+    gm.position.x=(-.6+(i%3)*.7)+dir*q*3.4;gm.position.y=1.2+Math.floor(i/3)*.65+q*1.1+.15*sin(t*6+i)
+    gm.rotation.z=dir*q*5;gm.scale.setScalar(1-.45*q)})
+   steam.forEach((s,i)=>{const q=(t*.55+i/14)%1;s.position.y=.45+q*2.6;s.scale.setScalar(.16+q*.34)})}
+ })
+ // L18 — DNA still clinging to the cotton, waving
+ shot(17,0x1b2a4a,0x16223c,{orbit:[0,1.85,-1],r:3,r2:2.3,h:2,h2:1.9,a0:-.7,a1:.7,fov:40},(g,B)=>{
+  const cotton=group(g,-.55,1.8,-1)
+  for(let i=0;i<22;i++){const a=i*2.39;ball(cotton,WHITE,.55*sin(a)*(0.4+(i%5)*.16),.6*cos(a*1.3),.4*cos(a),.3)}
+  rod(cotton,WHITE,[.3,-.2,0],[2.1,-1.15,-.3],.09)
+  const helix=dna(g,.75,2,-.55,.62)
+  const arm=rod(helix,lit(0x38e1ff,1.5),[.2,.75,0],[.72,1.15,0],.05)
+  glow(g,0xbfd9ff,-.3,1.9,-.6,3.6,.4)
+  return(p,f,t)=>{helix.rotation.y=t*1.5;helix.position.y=2+.12*sin(t*3)
+   arm.rotation.z=.5*sin(t*7);cotton.rotation.y=.25*sin(t*1.8)}
+ })
+ // L19 — production line track to the worker; question mark falls
+ shot(18,0xa8dcff,0x8a93a3,{eye:[-3,2,6],eye2:[1.4,1.95,4.6],aim:[-2.2,1.3,-1.4],aim2:[1.5,1.6,-1.2],fov:45},(g,B)=>{
+  const worker=B('worker',1.65,-1.35,-.25)
+  const belt=group(g,-.4,0,-1.5)
+  box(belt,0x334155,0,.82,0,6.4,.16,1.15)
+  const rollers=[]
+  for(let i=0;i<9;i++){const r=cyl(belt,0x94a3b8,-2.9+i*.72,.74,0,.17,1.05);r.rotation.x=pi/2;rollers.push(r)}
+  for(const sx of[-1,1])box(belt,0x475569,sx*3,.4,0,.18,.8,1)
+  const packs=[]
+  for(let i=0;i<8;i++){const pk=group(belt,-3+i*.85,1.06,0)
+   box(pk,0xe0f2fe,0,0,0,.6,.3,.42);swab(pk,0,.02,.24,.3,pi/2);packs.push(pk)}
+  const q=group(g,1.65,2.85,-1.35)
+  curve(q,lit(0xffd23f,1.6),[[-.17,.16,0],[-.16,.36,0],[.05,.44,0],[.19,.3,0],[.1,.12,0],[0,.02,0]],.055)
+  ball(q,lit(0xffd23f,1.6),0,-.24,0,.075)
+  return(p,f,t)=>{rollers.forEach(r=>r.rotation.y=t*7)
+   packs.forEach((pk,i)=>{pk.position.x=-3.2+((i*.85+t*1.15)%6.6)})
+   const fall=ease(step(.55,.85,p))
+   q.position.y=2.85-fall*2.2;q.position.x=1.65+fall*.9;q.rotation.z=fall*2.4
+   pose(worker,{l:1.2+.5*sin(t*5),r:1.2-.5*sin(t*5),aim:1,happy:.35,pitch:.18})}
+ })
+ // L20 — she just goes to work: door, bag on hook, innocent smile
+ shot(19,0xffe3b3,0x9a6b45,{eye:[0,1.9,6.2],eye2:[.4,1.9,4.4],aim:[0,1.6,-1.6],aim2:[.3,1.6,-1.4],fov:44},(g,B)=>{
+  const worker=B('worker',.3,-1.2,.15)
+  const fr=group(g,-1.7,0,-3.2);box(fr,0x7a5a38,0,1.65,-.12,1.7,3.4,.2)
+  box(fr,lit(0xfff2c2,1.15),0,1.65,.02,1.3,3,.06)
+  const door=group(fr,-.65,0,.08);box(door,TEAL,.65,1.6,0,1.3,3.2,.1);ball(door,0xf7b500,1.08,1.55,.1,.06)
+  const hook=group(g,2.1,2.35,-2.6);rod(hook,0x8a5a33,[-.5,0,0],[.5,0,0],.04)
+  const bag=group(hook,.25,-.1,.15)
+  box(bag,PINK,0,-.42,0,.55,.62,.24);curve(bag,0xd14d7e,[[-.18,-.12,0],[-.14,.18,0],[.14,.18,0],[.18,-.12,0]],.035)
+  const belt=group(g,2.3,0,-.6);box(belt,0x334155,0,.82,0,2.6,.16,1)
+  for(let i=0;i<3;i++){const pk=box(belt,0xe0f2fe,-.8+i*.8,1.05,0,.55,.28,.4)}
+  return(p,f,t)=>{door.rotation.y=-1.7*ease(step(.05,.45,p));bag.rotation.z=.28*sin(t*2.4)*step(.3,.6,p)
+   pose(worker,{happy:.9,l:.65,r:1.7*step(.35,.65,p),look:.3,pitch:-.05})}
+ })
+ // L21 — years: detectives run, cut to tea
+ shot(20,0x8fd0f5,0x6aa84f,{eye:[0,1.9,6.4],eye2:[0,1.9,5.2],aim:[0,1.5,-1.4],aim2:[0,1.5,-1.4],fov:45},(g,B)=>{
+  const runG=group(g),teaG=group(g)
+  const d1=B('det',-1.1,-1,.25),d2=B('det',1.05,-1.5,-.2)
+  const stripes=[]
+  for(let i=0;i<8;i++){const s=box(runG,i%2?WHITE:TEAL,-4+i*1.15,.04,-.4,.55,.05,3.4);stripes.push(s)}
+  const worker=B('worker',.9,-1.35,-.3)
+  desk(teaG,-.7,-.8,2.6)
+  const cup=group(teaG,-.55,1.02,-.7);cyl(cup,WHITE,0,0,0,.17,.24);ring(cup,WHITE,.2,0,0,.1,.03)
+  cyl(cup,0x8a5a33,0,.13,0,.15,.03)
+  const steam=[]
+  for(let i=0;i<5;i++)steam.push(ball(teaG,0xffffff,-.55,1.3,-.7,.07))
+  const clock=group(teaG,-2.2,2.8,-3.4);cyl(clock,WHITE,0,0,0,.6,.09).rotation.x=pi/2
+  const hand=group(clock,0,0,.08);rod(hand,RED,[0,0,0],[0,.48,0],.035)
+  return(p,f,t)=>{const tea=p>=.52
+   runG.visible=!tea;teaG.visible=tea
+   d1.a.visible=d2.a.visible=!tea;worker.a.visible=tea
+   if(!tea){stripes.forEach((s,i)=>s.position.x=-4.6+((i*1.15+t*4.4)%9.2))
+    pose(d1,{l:1.5+1.1*sin(t*10),r:1.5-1.1*sin(t*10),pitch:.28,shock:.4})
+    pose(d2,{l:1.5-1.1*sin(t*10+1),r:1.5+1.1*sin(t*10+1),pitch:.28,shock:.4})}
+   else{hand.rotation.z=-t*2.2
+    steam.forEach((s,i)=>{const q=(t*.6+i/5)%1;s.position.y=1.28+q*.75;s.position.x=-.55+.12*sin(t*3+i);s.scale.setScalar(.05+q*.09)})
+    pose(worker,{happy:.85,r:1.55,aim:1,look:-.45,pitch:.12})}}
+ })
+ // L22 — open a fresh swab, dive into cotton, loop to L1 framing
+ shot(21,0x7ec8f7,0x5b8c5a,{eye:[0,1.9,6.8],eye2:[.25,2,3.1],aim:[0,1.6,-1.1],aim2:[0,1.9,-1.1],fov:44},(g,B)=>{
+  const ghost=B('ghost',0,-1.25),det=B('det',-1.75,.75,.5)
+  for(let i=0;i<4;i++)tape(g,0,1.02-i*.06,.55-i*1.05,3.6+i*1.6)
+  const pack=group(g,1.15,1.05,.9);pack.rotation.z=-.35
+  box(pack,0xe0f2fe,0,0,0,.75,1.7,.16)
+  const flap=group(pack,0,.85,.1);box(flap,0xbfe3f7,0,.34,0,.75,.68,.06)
+  const hero=swab(pack,0,.15,.22,.78,0)
+  const cotton=[]
+  for(let i=0;i<16;i++){const a=i*2.39;const c=ball(g,WHITE,1.15+.8*sin(a),1.9+.7*cos(a*1.3),1.6,.24);cotton.push(c)}
+  return(p,f,t)=>{const open=ease(step(.12,.45,p)),dive=ease(step(.55,.92,p))
+   flap.rotation.x=-2.2*open;hero.position.y=.15+open*.85;hero.rotation.z=.3*open
+   cotton.forEach((c,i)=>{c.visible=dive>0;c.scale.setScalar(.1+dive*(.5+(i%4)*.22))
+    c.position.z=1.6-dive*1.15})
+   pose(ghost,{l:.5,r:.5,tilt:.08*sin(t*1.6)});ghost.q.rotation.y=.5*sin(t*1.8)
+   pose(det,{look:.55,shock:.8,r:2.5,aim:1})}
+ })
+
+ return (f,t)=>{
+  let i=R.findIndex(([a,b])=>f>=a&&f<b);if(i<0)i=f<0?0:21
+  const [a,b]=R[i],p=cl((f-a)/(b-a)),sh=shots[i]
+  shots.forEach((s,j)=>{s.g.visible=j===i;s.figs.forEach(fig=>fig.a.visible=j===i)})
+  sh.update(p,f,t)
+  light(sh.x,0,1)
+  practical.position.set(sh.x,3.2,3.4)
+  practical.intensity=i===11?14*(0.6+0.4*sin(t*14)):i===15?16:7
+  practical.color.set(i===11?0xff3344:0xffc98a)
+  const c=sh.camSpec,e=ease(p)
+  let eye,aim
+  if(c.orbit){
+   const ang=mix(c.a0,c.a1,e),r=mix(c.r,c.r2,e)
+   eye=[c.orbit[0]+r*sin(ang),mix(c.h,c.h2,e),c.orbit[2]+r*cos(ang)];aim=c.orbit
+  }else{
+   eye=c.eye.map((v,k)=>mix(v,c.eye2[k],e));aim=c.aim.map((v,k)=>mix(v,c.aim2[k],e))
+   eye[1]+=(c.lift||0)*sin(pi*p)
+  }
+  // fly-through push in the last frames before an FT boundary
+  const push=FT.includes(b)?step(b-9,b,f)*.55:0
+  if(push>0)eye=eye.map((v,k)=>mix(v,aim[k],push))
+  cam([eye[0]+sh.x,eye[1],eye[2]],[aim[0]+sh.x,aim[1],aim[2]],
+   mix(c.fov,c.fov2??c.fov,e),.012*sin(t*1.7),.8)
+ }
+}
