@@ -70,7 +70,7 @@ export function build(api){
   return f
  }
  const pose=(f,o={})=>f.pose({left:o.l??.22,right:o.r??.22,look:o.look||0,pitch:o.pitch||0,
-  tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0})
+  tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0,blink:o.blink})
 
  // ---- prop helpers ----
  function tape(parent,x,y,z,w,ry=0){
@@ -237,7 +237,7 @@ export function build(api){
   const hour=group(clock,0,0,.1),min=group(clock,0,0,.12)
   rod(hour,BLACK,[0,0,0],[0,.42,0],.045);rod(min,RED,[0,0,0],[0,.64,0],.03)
   const stack=files(g,.75,.86,-.75,11)
-  const frame=screen(g,0,1.9,2.6,3.4,4.6,0x0a1626);frame.userData.face.visible=false
+  const frame=screen(g,0,1.9,2.6,3.4,4.6,0x0a1626);frame.visible=false // solid box would occlude the shot
   return(p,f,t)=>{hour.rotation.z=-p*tau*2;min.rotation.z=-p*tau*14
    stack.userData.items.forEach((b,i)=>b.visible=p>i/12)
    pose(det,{pitch:.55+.12*sin(t*1.4),l:.5,r:.5,tilt:.18,blink:.85})}

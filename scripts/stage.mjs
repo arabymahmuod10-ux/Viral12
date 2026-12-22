@@ -293,8 +293,9 @@ function keeper(p,isCap=false,paint){
  const landing=mix(reachAt(start+.5),reachAt(start+2.5),swing)
  const forward=landing-travel
  const lateral=.141*s
- const anchor=V(a.position.x+sin(heading)*forward+cos(heading)*lateral,
-    ground+.001+lift,a.position.z+cos(heading)*forward-sin(heading)*lateral)
+ const origin=a.getWorldPosition(V())
+ const anchor=V(origin.x+sin(heading)*forward+cos(heading)*lateral,
+    ground+.001+lift,origin.z+cos(heading)*forward-sin(heading)*lateral)
  foot.position.copy(a.worldToLocal(anchor))
  foot.rotation.set(raise*.48,heading-a.rotation.y+.08*s,0)
  if(checkNow){
@@ -574,7 +575,9 @@ function caption(f){
  if(!cue)return
  const [a,b,word,accent]=cue,p=cl((f-a)/4)
  ctx.save();ctx.translate(W/2,H*.798)
- ctx.font='900 82px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font='900 82px "Cairo","Noto Sans Arabic","Noto Kufi Arabic",sans-serif'
+ ctx.direction=/[\u0600-\u06FF]/.test(word)?'rtl':'ltr'
+ ctx.textAlign='center';ctx.textBaseline='middle'
  let z=W/1080*(.92+.08*spring(p))*Math.min(1,828/ctx.measureText(word).width)
  ctx.scale(z,z);ctx.lineJoin='round';ctx.lineWidth=17;ctx.strokeStyle='#090d1b'
  ctx.strokeText(word,0,0);ctx.fillStyle=accent?'#ffe075':'#fffdf9';ctx.fillText(word,0,0);ctx.restore()
