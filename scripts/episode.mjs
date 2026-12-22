@@ -1,8 +1,6 @@
-// Heilbronn phantom — fresh build. 22 shots, 1654 frames (55.11s voice, 30fps).
-// Every pose is a pure function of (frame, seconds). No external imports.
+// Heilbronn phantom — reference-level rebuild. 22 shots, 1654 frames (30 fps).
+// Original composition throughout; density comes from procedural helpers only.
 export const frames=1654
-// [start, exclusive end, caption, emphasis] — shot start+6 .. shot end-4.
-// Last caption ends 1642, leaving 12 frames clear before 1654.
 export const words=[
  [6,62,'40 جريمة',1],[72,128,'مين دي؟'],
  [138,186,'سرقة.. قتل'],[196,243,'3 دول',1],
@@ -17,23 +15,20 @@ export const words=[
  [1493,1566,'سنين'],[1576,1642,'تاني!',1]
 ]
 export const notes=[]
-// Hits anchored to visible contacts: pins, stamp, money, head-bang, device,
-// swab reveal, steam, factory reach, bag hook, run steps, pack open.
 export const hits=[
- [40,'click'],[210,'click'],[224,'click'],[238,'click'],[392,'click'],
- [470,'step'],[556,'wash'],[700,'click'],[862,'peep'],[1050,'click'],
- [1120,'click'],[1200,'wash'],[1365,'click'],[1430,'click'],
+ [40,'click'],[100,'click'],[160,'click'],[210,'click'],[224,'click'],[238,'click'],
+ [300,'click'],[392,'click'],[470,'step'],[556,'wash'],[620,'click'],[700,'click'],
+ [760,'click'],[862,'peep'],[935,'click'],[985,'click'],[1050,'click'],[1120,'click'],
+ [1201,'wash'],[1290,'click'],[1340,'click'],[1366,'click'],[1430,'click'],
  [1505,'step'],[1540,'step'],[1608,'click']
 ]
-// Fly-through / dissolve boundaries (shot list: FT 10, DZ 6, CUT 5).
 const FT=[66,190,340,512,657,817,910,1099,1256,1407]
 const DZ=[247,590,962,1185,1327,1570]
 export const shutter=f=>{
- for(const b of FT)if(f>b-7&&f<b)return .22
- for(const b of DZ)if(f>b-4&&f<b+4)return .1
+ for(const b of FT)if(f>b-9&&f<b)return .22
+ for(const b of DZ)if(f>b-4&&f<b+4)return .15
  return 0
 }
-// Shot ranges: round(seconds*30) halves of the 11 scenes.
 const R=[[0,66],[66,132],[132,190],[190,247],[247,340],[340,433],[433,512],[512,590],
  [590,657],[657,723],[723,817],[817,910],[910,962],[962,1013],[1013,1099],[1099,1185],
  [1185,1256],[1256,1327],[1327,1407],[1407,1487],[1487,1570],[1570,1654]]
@@ -45,8 +40,8 @@ export function build(api){
 
  const BLUE=0x2563eb,GRAY=0x9aa3ad,GREEN=0x22a55b,YELLOW=0xf7b500,ORANGE=0xf97316,
   WHITE=0xfff7e8,BLACK=0x141824,RED=0xe63946,TEAL=0x12b5a5,PINK=0xff7bac,CREAM=0xffe8c2
+ const hash=(i,salt=0)=>{const v=Math.sin(i*127.1+salt*311.7)*43758.5453;return v-Math.floor(v)}
 
- // ---- cast: one colour + one accessory ----
  function bean(parent,kind,x,z,ry=0){
   const paint={det:BLUE,ghost:GRAY,asylum:GREEN,worker:YELLOW,suspect:ORANGE}[kind]
   const f=keeper(parent,kind==='det',paint)
@@ -75,24 +70,22 @@ export function build(api){
  const pose=(f,o={})=>f.pose({left:o.l??.22,right:o.r??.22,look:o.look||0,pitch:o.pitch||0,
   tilt:o.tilt||0,shock:o.shock||0,happy:o.happy||0,angry:o.angry||0,say:o.say||0,aim:o.aim||0,blink:o.blink,
   travel:o.travel??0,heading:o.heading??0,strideEnd:o.strideEnd??0,walk:o.walk??0,run:!!o.run})
- // Straight-lane travel (BUILD.md): root = start + sin/cos(heading)*travel.
  const lane=(f,x0,z0,heading,travel,strideEnd,walk,run=false)=>{
   f.a.position.set(x0+sin(heading)*travel,0,z0+cos(heading)*travel)
   f.a.rotation.y=heading
   return {travel,heading,strideEnd,walk,run}}
 
- // ---- deterministic environment helpers ----
- const hash=(i,salt=0)=>{const v=Math.sin(i*127.1+salt*311.7)*43758.5453;return v-Math.floor(v)}
+ // ---------- generic dressing ----------
  function panel(parent,x,y,z=-4.4,w=2.4,h=4.4,kind='paint',c=0x6b7f9e,v=0){
   return box(parent,surface(kind,c,v),x,y,z,w,h,.06)
  }
  function patch(parent,x,z,w,d,kind,c,v=0){
   return box(parent,surface(kind,c,v),x,.02,z,w,.04,d)
  }
- function banner(parent,x,y,z,w,h,ry=0,c=0x334155){ // side return wall
+ function banner(parent,x,y,z,w,h,ry=0,c=0x334155){
   const o=box(parent,c,x,y,z,w,h,.18);o.rotation.y=ry;return o
  }
- function fg(parent,x,z,w,h,ry=0,c=0x20304a){ // foreground edge prop
+ function fg(parent,x,z,w,h,ry=0,c=0x20304a){
   const o=box(parent,c,x,h/2,z,w,h,.28);o.rotation.y=ry
   shadow(parent,x,.012,z,w*.9,.8,.55);return o
  }
@@ -107,14 +100,6 @@ export function build(api){
   const g=group(parent,x,0,z);g.scale.setScalar(s)
   for(let k=0;k<3;k++){const b=box(g,c,(k-1)*.07,.16,0,.035,.34,.02);b.rotation.z=(k-1)*.28}
   return g
- }
- function house(parent,x,z,s=1,bodyC=0x8a6a4a,roofC=0x5b4632){
-  const g=group(parent,x,0,z);g.scale.setScalar(s)
-  box(g,bodyC,0,1.1,-.5,2,2.2,1)
-  const r=box(g,roofC,0,2.35,-.5,2.3,.14,1.25);r.rotation.x=.12
-  box(g,0x4a3826,-.55,.55,.03,.4,1.1,.06)
-  box(g,lit(0xffd98a,1.6),.55,1.25,.03,.55,.55,.04)
-  shadow(g,0,.012,.3,2,.8,.5);return g
  }
  function lampPost(parent,x,z,h=2.6){
   const g=group(parent,x,0,z)
@@ -214,17 +199,183 @@ export function build(api){
   box(g,0x1f2937,0,0,0,w+.12,h+.12,.09)
   g.userData.face=box(g,lit(c,1.1),0,0,.055,w,h,.03);return g
  }
+ function phone(parent,x,y,z,ry=0){
+  const g=group(parent,x,y,z);g.rotation.y=ry
+  box(g,0x111827,0,0,0,.62,1.15,.07)
+  const f=box(g,lit(0x6fb7ff,1.5),0,.02,.05,.54,.98,.02)
+  box(g,0x111827,0,.4,.07,.3,.1,.02)
+  for(let i=0;i<4;i++)box(g,0xffffff,0,.18-i*.2,.07,.4,.06,.01)
+  return g
+ }
+ // ---------- buildings / street / cars / crowds ----------
+ function building(parent,x,z,w,h,d,col,seedI,night=false){
+  const g=group(parent,x,0,z)
+  box(g,surface('paint',col,seedI%5),0,h/2,0,w,h,d)
+  box(g,surface('slate',0x3b4a63,seedI%3),0,h+.09,0,w+.14,.18,d+.14)
+  const cols=Math.max(2,Math.round(w/.85)),rows=Math.max(1,Math.round(h/1.15))
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const wx=-w/2+.55+c*((w-1.1)/Math.max(1,cols-1)),wy=.95+r*1.15
+   box(g,0x14213b,wx,wy,d/2+.02,.55,.8,.05)
+   const litWin=night?hash(seedI*31+r*7+c,5)>.32:hash(seedI*31+r*7+c,5)>.55
+   box(g,litWin?lit(0xffd98a,1.7):lit(0x9fc8e8,.9),wx,wy,d/2+.05,.44,.68,.03)
+   box(g,0x14213b,wx,wy,d/2+.07,.04,.68,.02)
+   box(g,0x8f8c8b,wx,wy-.45,d/2+.04,.65,.07,.14)
+  }
+  box(g,0x4a3826,0,.6,d/2+.03,.6,1.2,.06)
+  box(g,lit(0xffe6a8,1.4),0,h-.25,d/2+.04,.8,.12,.03)
+  shadow(g,0,.012,d/2+.2,w*.9,.8,.45)
+  return g
+ }
+ function sign(parent,x,y,z,w,c,ry=0){
+  const g=group(parent,x,y,z);g.rotation.y=ry
+  box(g,0x222a38,0,0,0,w,.5,.08)
+  box(g,lit(c,1.8),0,0,.06,w-.12,.34,.03)
+  for(let i=0;i<5;i++)box(g,0x111827,-w/2+.18+i*((w-.36)/4),0,.09,.09,.2,.02)
+  return g
+ }
+ function awning(parent,x,z,w,colA,colB){
+  const g=group(parent,x,0,z)
+  const n=6
+  for(let i=0;i<n;i++)box(g,i%2?colA:colB,-w/2+(i+.5)*w/n,2.1,.35,w/n+.01,.07,.9).rotation.x=.35
+  rod(g,0x222a38,[-w/2,2.1,0],[w/2,2.1,0],.03)
+  return g
+ }
+ function car(parent,x,z,ry,color,taxi=false){
+  const g=group(parent,x,0,z);g.rotation.y=ry
+  box(g,surface('paint',color,1),0,.48,0,2.5,.55,1.15)
+  box(g,surface('paint',color,2),-.15,.95,0,1.35,.55,1.02)
+  box(g,lit(0xbfe3ff,1.2),-.82,.95,0,.1,.42,.9)
+  box(g,lit(0xbfe3ff,1.2),-.15,.95,.51,.1,.42,.86);box(g,lit(0xbfe3ff,1.2),-.15,.95,-.51,.1,.42,.86)
+  const wheels=[]
+  for(const[wx,wz]of[[.85,.62],[.85,-.62],[-.85,.62],[-.85,-.62]]){
+   const wh=cyl(g,0x141824,wx,.3,wz,.3,.22);wh.rotation.x=pi/2;wheels.push(wh)
+   cyl(g,0x94a3b8,wx,.3,wz,.13,.23).rotation.x=pi/2
+  }
+  box(g,lit(0xffe6a8,1.6),-1.3,.55,0,.06,.18,.5);box(g,lit(0xffe6a8,1.6),-1.3,.55,0,.06,.18,.5)
+  glow(g,0xffe6a8,-1.45,.55,0,1,.4)
+  if(taxi){box(g,lit(0xffe6a8,2),-.15,1.32,0,.55,.16,.3)
+   box(g,0x111827,-1.32,.55,.28,.06,.16,.12);box(g,0x111827,-1.32,.55,-.28,.06,.16,.12)}
+  shadow(g,0,.012,0,2.7,1.3,.55)
+  g.userData.wheels=wheels
+  return g
+ }
+ function crowd(parent,n,x0,x1,z0,z1,seedI=0){
+  const coats=[0x2563eb,0x22a55b,0xf97316,0x9b59b6,0xe63946,0x12b5a5,0xf7b500,0x334155]
+  const out=[]
+  for(let i=0;i<n;i++){
+   const g=group(parent,x0+(x1-x0)*hash(i+seedI,21),0,z0+(z1-z0)*hash(i+seedI,22),hash(i+seedI,23)*.6)
+   ball(g,[0xf2c49b,0x8a5a33,0xe8b08a,0x6b4423][i%4],0,1.62,0,.19,.21,.19)
+   box(g,coats[(i+seedI)%coats.length],0,.95,0,.38,.95,.24)
+   box(g,coats[(i+seedI)%coats.length],0,.45,0,.2,.45,.2)
+   ball(g,0x141824,-.2,.35,0,.05,.13,.05);ball(g,0x141824,.2,.35,0,.05,.13,.05)
+   g.userData.head=g.children[0]
+   shadow(g,0,.012,0,.6,.5,.5)
+   out.push(g)
+  }
+  return out
+ }
+ function crowdAnim(list,t,amp=1){
+  list.forEach((p,i)=>{p.position.y=.025*amp*sin(t*2.1+i*1.3);p.rotation.z=.05*amp*sin(t*1.7+i)})
+ }
+ function street(parent,seedI=0,night=false){
+  const d={}
+  patch(parent,-3.2,.9,3.6,2.4,'blocks',0x3a4454,1)
+  patch(parent,3.2,.9,3.4,2.4,'blocks',0x424f60,2)
+  patch(parent,0,-1.2,8,1.8,'blocks',0x2b3547,3)
+  for(let i=0;i<6;i++)box(parent,WHITE,-2.6+i*1.05,.045,1.9,.5,.02,.42)
+  box(parent,0x8a8d93,-4.6,.18,-1,1.2,.36,.5);box(parent,0x8a8d93,4.6,.18,-1,1.2,.36,.5)
+  building(parent,-3.6,-4.35,3.2,4.4,.35,0xb5654a,seedI+1,night)
+  building(parent,.2,-4.35,3.4,5.4,.35,0x3e7fa8,seedI+2,night)
+  building(parent,3.9,-4.35,3,3.8,.35,0xd9a05b,seedI+3,night)
+  banner(parent,-5.3,2.2,-1.2,1.1,4.4,pi/2,0x334155)
+  banner(parent,5.3,2.2,-1.2,1.1,4.4,-pi/2,0x334155)
+  sign(parent,-3.6,3.4,-4.1,2.2,0xffe6a8,.1);sign(parent,.2,4.4,-4.1,2.4,0x7ee2ff,-.08)
+  awning(parent,-3.6,-4.05,2.6,RED,WHITE);awning(parent,3.9,-4.05,2.4,TEAL,WHITE)
+  d.car1=car(parent,-2.9,-1.1,.06,0xf7b500,true)
+  d.car2=car(parent,2.8,-1.25,-.05,0x2563eb,false)
+  d.crowd=crowd(parent,7,-4.4,4.4,-.2,1.6,seedI*7+3)
+  d.lamp=lampPost(parent,-3.4,.6);d.lamp2=lampPost(parent,3.6,.2)
+  d.plants=[plant(parent,-4.4,-2.6),plant(parent,4.4,-2.6)]
+  d.litter=scat(parent,9,-4.6,4.6,-.2,2.4,[0x9aa3ad,0xf7b500,0xdbeafe])
+  d.leaves=leaves(parent,6,-3.4,3.4,1.7)
+  d.fg1=fg(parent,-4.6,3.1,1.1,2.4,.15,0x334155);d.fg2=fg(parent,4.6,3.1,1.1,2.4,-.15,0x334155)
+  return d
+ }
+ function office(parent,seedI=0,dark=false){
+  const d={}
+  panel(parent,-3.8,2.4,2.4,4.4,'paint',dark?0x2b3550:0x8a93b8,seedI+1)
+  panel(parent,3.8,2.4,2.4,4.4,'paint',dark?0x33415e:0x7c88ad,seedI+2)
+  banner(parent,-5.2,2.2,-1.2,1.1,4.4,pi/2,dark?0x33415e:0xa87f57)
+  banner(parent,5.2,2.2,-1.2,1.1,4.4,-pi/2,dark?0x33415e:0xa87f57)
+  patch(parent,-3,1.2,3.6,2.8,'oak',0xa87f57,1);patch(parent,3,1.2,3.2,2.4,'oak',0x9a6b45,2)
+  const cab=group(parent,-3.4,0,-3.6);box(cab,0x5b6b7f,0,1.2,0,1.2,2.4,.8)
+  for(let i=0;i<3;i++)box(cab,0x334155,0,.7+i*.55,.42,.95,.4,.04)
+  d.shelf=shelf(parent,3.4,-3.6,2.2,1.9)
+  d.plant=plant(parent,-4.2,-2.4)
+  d.bulb=bulb(parent,0,4,-3.4)
+  d.crowd=crowd(parent,4,-4,4,-.4,1.2,seedI*3+11)
+  d.phone=phone(parent,2.2,.95,-.6,-.3)
+  return d
+ }
+ function lab(parent,seedI=0,dark=false){
+  const d={}
+  panel(parent,-3.8,2.6,2.4,4.6,'slate',dark?0x141c33:0x1d3a5e,seedI+1)
+  panel(parent,3.8,2.6,2.4,4.6,'slate',dark?0x1a243e:0x24406a,seedI+2)
+  banner(parent,-5.2,2.2,-1.2,1.1,4.4,pi/2,dark?0x141c33:0x10203f)
+  banner(parent,5.2,2.2,-1.2,1.1,4.4,-pi/2,dark?0x141c33:0x10203f)
+  patch(parent,-3,1.2,3.2,3,'slate',dark?0x10182a:0x16263f,1)
+  patch(parent,3,1.2,3.2,3,'slate',dark?0x141d30:0x1a2f4d,2)
+  d.vials=[]
+  for(let i=0;i<4;i++){const v=group(parent,-2.4+i*1.2,.8,-3.4);cyl(v,0x9fd8ef,0,.35,0,.13,.7);ball(v,lit(i%2?0x38e1ff:0xff5d8f,1.2),0,.15,0,.09);d.vials.push(v)}
+  const tk=group(parent,3.4,0,-3.4);cyl(tk,0x9fd8ef,0,1,0,.4,2);ball(tk,0xbfd9ff,0,2.1,0,.28)
+  d.tank=tk
+  d.bulb=bulb(parent,-3.4,3.6,-3.6)
+  d.dust=motes(parent,10,-3.4,3.4,.4,3.4,-2.6,0x8fd8ff)
+  return d
+ }
+ function factory(parent,seedI=0){
+  const d={}
+  panel(parent,-4.4,2.4,2.4,4.4,'paint',0xa8dcff,seedI+1)
+  panel(parent,4.4,2.4,2.4,4.4,'paint',0x9fc8e8,seedI+2)
+  banner(parent,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x8a93a3)
+  banner(parent,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x8a93a3)
+  patch(parent,-3.2,1.4,3.6,2.8,'blocks',0x8a93a3,1)
+  patch(parent,3.2,1.2,3.2,2.4,'blocks',0x9aa3ad,2)
+  const sh=group(parent,-3.8,0,-3.6);box(sh,0x334155,0,1.6,0,2.2,.08,1)
+  for(let i=0;i<3;i++)box(sh,0x9fd8ef,-.7+i*.7,1.8,0,.5,.35,.5)
+  d.shelf=sh
+  crate(parent,-4.2,-2.8,.9);barrel(parent,4.2,-2.8)
+  d.bulb1=bulb(parent,-2.4,4,-3.4);d.bulb2=bulb(parent,2.4,4,-3.4)
+  d.dust=motes(parent,9,-4,4,.4,3.2,-2.4,0xfff2c2)
+  d.crowd=crowd(parent,5,-4.4,4.4,-.2,1.4,seedI*5+2)
+  return d
+ }
+ function warehouse(parent){
+  const d={}
+  panel(parent,-4.4,2.4,2.4,4.4,'blocks',0x3a4763,1)
+  panel(parent,4.4,2.4,2.4,4.4,'blocks',0x424f6d,2)
+  banner(parent,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x24365e)
+  banner(parent,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x24365e)
+  patch(parent,-3.2,1.4,4,3,'blocks',0x2b3547,1)
+  patch(parent,3.2,1.2,3.4,2.6,'blocks',0x333f55,2)
+  crate(parent,-3.8,-2.6);crate(parent,3.6,-2.8,.9)
+  barrel(parent,-4.4,-1.6);barrel(parent,4.4,-1.4,0x6b7f9e)
+  d.bulb1=bulb(parent,-2.4,3.8,-3.4);d.bulb2=bulb(parent,2.4,3.8,-3.4)
+  d.dust=motes(parent,9,-4,4,.4,3.2,-1.2,0xffd98a)
+  d.crowd=crowd(parent,4,-4,4,-.3,1.2,9)
+  return d
+ }
 
- // ---- shot registry: camera keys are [p, eye|angle, aim|radius, h|fov, ...] ----
+ // ---------- shot registry ----------
  const shots=[]
- function shot(i,wall,floor,camSpec,buildFn){
+ function shot(i,wall,floor,camSpec,buildFn,mood='day'){
   const g=group(root,i*16,0,0)
   box(g,floor,0,-.06,-1,16,.12,13)
   box(g,wall,0,3.4,-4.6,16,7.2,.25)
   const figs=[]
   const B=(kind,x,z,ry)=>{const f=bean(g,kind,x,z,ry);figs.push(f);return f}
   const update=buildFn(g,B)||(()=>{})
-  shots.push({g,figs,camSpec,update,x:i*16})
+  shots.push({g,figs,camSpec,update,x:i*16,mood})
  }
  function seg(keys,p){
   let i=0;while(i<keys.length-2&&p>keys[i+1][0])i++
@@ -241,51 +392,45 @@ export function build(api){
   return {eye:lerp3(a[1],b[1]),aim:lerp3(a[2],b[2]),fov:mix(a[3],b[3],u),ap:mix(a[4]??0.84,b[4]??0.84,u)}
  }
 
- // L1 — street: ghost behind multiplying tape, detective walks in
+ // L1 — city street: ghost behind multiplying tape, detective walks in
  shot(0,0x7ec8f7,0x5b8c5a,{keys:[
   [0,[0,1.9,7.2],[0,1.7,-1],44,.84],[.55,[-1.2,2.0,5.2],[0,1.8,-1.2],43,.84],[1,[.4,2,3.4],[0,1.9,-1],44,.84]]},(g,B)=>{
   const ghost=B('ghost',0,-1.2),det=B('det',-1.7,.9,.5)
   const tapes=[]
   for(let i=0;i<5;i++)tapes.push(tape(g,0,1.05-i*.06,.7-i*1.15,3.4+i*1.7))
-  box(g,0x3f7d4e,-3.4,1.1,-3.4,1.6,2.2,1.2);box(g,0x3f7d4e,3.6,1.4,-3.6,2,2.8,1.2)
-  panel(g,-4,2.2,2.4,4,'paint',0x9fc8e8,1);panel(g,4.1,2.2,2.4,4,'paint',0x8fd0f5,2)
-  house(g,-5.6,-3.9,.9,0x7aa8d6,0x4a5a78);house(g,5.6,-4,.8,0x9ecbe8,0x6b4c2e)
-  lampPost(g,-3.4,.6);lampPost(g,3.6,.2)
-  patch(g,-3.2,.6,3.4,2.6,'shore',0x7fb069,1);patch(g,3.4,.8,3,2.2,'shore',0x8ac06a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x5b8c5a);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x5b8c5a)
-  for(let i=0;i<6;i++)tuft(g,-4.6+i*1.5,.4+(i%2)*.5,1.1)
-  const lv=leaves(g,7,-4,4,1.8)
-  const litter=scat(g,9,-4.6,4.6,-.2,2.4,[0x9aa3ad,0xf7b500,0xdbeafe])
-  fg(g,-4.6,3.1,1.1,2.4,.15,0x3f7d4e);fg(g,4.6,3.1,1.1,2.4,-.15,0x3f7d4e)
+  const city=street(g,1,false)
   return(p,f,t)=>{
    pose(ghost,{l:.5+.2*sin(t*2),r:.5-.2*sin(t*2),tilt:.08*sin(t*1.6)})
    ghost.q.position.y=2.78+.09*sin(t*2.6);ghost.q.rotation.y=.5*sin(t*1.8)
    pose(det,{...lane(det,-2.5,.9,pi/2,1.3*step(.05,.5,p),1.3,step(.05,.15,p)*(1-step(.45,.55,p))),
     look:mix(-.9,.55,ease(p)),shock:step(.45,.8,p),l:.3,r:2.5*step(.5,.85,p),aim:1})
    tapes.forEach((tp,i)=>{tp.visible=p>i*.13;tp.position.y=1.05-i*.06+.05*sin(t*3+i)})
-   lv.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.16*sin(t*2+i*1.3);lf.position.x=-4+hash(i,9)*8+.12*sin(t*1.1+i)})
-   litter.forEach((l,i)=>{l.rotation.y=hash(i,3)*3.14+step(.05,.6,p)*1.2})}
+   crowdAnim(city.crowd,t,.8)
+   city.car1.position.x=-2.9+step(.1,.5,p)*.7
+   city.car2.position.x=2.8-step(.3,.8,p)*.6
+   city.car1.userData.wheels.forEach(w=>w.rotation.y=t*3)
+   city.car2.userData.wheels.forEach(w=>w.rotation.y=-t*3)
+   city.leaves.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.16*sin(t*2+i*1.3)})
+  }
  })
- // L2 — orbit the faceless head
+ // L2 — night orbit the faceless head
  shot(1,0x2b3a67,0x27324d,{orbit:[0,1.95,-.6],keys:[
   [0,-1.15,2.3,2.1,42,.84],[.5,-.1,2.05,1.95,42,.84],[1,1.15,1.9,1.85,42,.84]]},(g,B)=>{
   const ghost=B('ghost',0,-.6)
-  for(let i=0;i<7;i++)ball(g,lit(0xbfd9ff,1.2),-3+i,3.6+(i%3)*.5,-4.2,.045)
+  const city=street(g,2,true)
   tape(g,0,.85,.9,4.4)
-  panel(g,-3.8,2.4,2.2,4.4,'blocks',0x2f3d5e,1);panel(g,3.8,2.4,2.2,4.4,'blocks',0x33415e,2)
-  patch(g,-3,1.4,3,3,'blocks',0x3a4660,1);patch(g,3,1.2,3,2.6,'blocks',0x424f6d,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x27324d);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x27324d)
   const dust=motes(g,12,-3.5,3.5,.6,3.2,-.4,0xbfd9ff)
-  const b1=bulb(g,-3.4,3.5,-3.4),b2=bulb(g,3.4,3.5,-3.4)
-  fg(g,-4.6,2.2,1.4,2.6,.15,0x1c2740);fg(g,4.6,2.2,1.4,2.6,-.15,0x1c2740)
   return(p,f,t)=>{
    pose(ghost,{...lane(ghost,0,-.2,0,.7*step(.1,.45,p),.7,step(.1,.2,p)*(1-step(.42,.52,p))),
     l:.65,r:.65,look:.85*sin(p*tau),tilt:.12*sin(t*2)})
    ghost.q.rotation.y=t*1.4;ghost.q.position.y=2.78+.1*sin(t*3)
    dust.forEach((m,i)=>{m.position.y=.6+(i%5)*.55+.12*sin(t*1.2+i);m.position.x=-3.5+((i*2.7+t*.35)%7)})
-   b1.rotation.z=.08*sin(t*1.6);b2.rotation.z=.08*sin(t*1.6+1.2)}
- })
- // L3 — shopfront: shadow, open safe, tape drops; detective crosses the back
+   crowdAnim(city.crowd,t,.5)
+   city.car1.position.x=-2.9+step(.1,.55,p)*.8
+   city.lamp.rotation.z=.05*sin(t*1.6);city.lamp2.rotation.z=.05*sin(t*1.6+1.2)
+  }
+ },'night')
+ // L3 — shopfront night: shadow, open safe, tape drops
  shot(2,0xf2c894,0x8a6a4a,{keys:[
   [0,[-2.2,1.8,5.6],[-.6,1.5,-1.6],44,.84],[.55,[0,1.75,5.1],[0,1.45,-1.7],44,.84],[1,[1.6,1.7,4.6],[.8,1.3,-1.6],44,.84]]},(g,B)=>{
   const sil=group(g,-1.7,0,-4.25)
@@ -299,23 +444,15 @@ export function build(api){
   for(let i=0;i<5;i++)box(safe,0x7ee2a0,-.35+(i%3)*.35,.55+Math.floor(i/3)*.3,.62,.3,.16,.2)
   const drop=tape(g,0,3.6,-.6,5.6)
   const det=B('det',-3.4,-3.2,.4)
-  panel(g,-3.4,2.2,2.4,4,'paint',0xd9a05b,1);panel(g,3.2,2.2,2.4,4,'paint',0xc98a4a,2)
-  patch(g,-2.5,0,4,3.4,'oak',0xa87f57,1);patch(g,2.5,-.2,3.6,2.8,'oak',0x9a6b45,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x8a6a4a);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x8a6a4a)
-  const reg=group(g,-3,0,-3.2);box(reg,0x222a38,0,.85,0,1.1,.7,.7);ring(reg,0xffe6a8,0,1.3,.36,.12,.03)
-  crate(g,-3.1,-2.6);crate(g,-3.9,-2.5,.8);barrel(g,3.6,-2.8)
-  const hanging=bulb(g,0,3.9,-2.6)
-  fg(g,-4.4,2.6,.8,1.2,.2,0x4a3826);fg(g,4.4,2.6,.8,1.2,-.2,0x4a3826)
-  const bits=scat(g,7,-3.5,3.5,-.5,1.8,[0xf7ead1,0x8a6a4a,0x334155])
-  const dust3=motes(g,8,-3.4,3.4,.5,3.2,-2.4,0xffe9b0)
+  const city=street(g,3,true)
   return(p,f,t)=>{
    door.rotation.y=-1.9*ease(step(.15,.7,p));sil.position.x=-1.7+.5*sin(p*pi)
    drop.position.y=mix(3.6,1.05,ease(step(.45,1,p)))
    pose(det,{...lane(det,-3.4,-3.2,pi/2,2.4*step(.1,.6,p),2.4,step(.1,.2,p)*(1-step(.55,.65,p))),r:1.6,aim:1,look:.3})
-   hanging.rotation.z=.07*sin(t*1.5)
-   bits.forEach((b,i)=>{b.rotation.y=hash(i,6)*3.14+step(.15,.5,p)*.5})
-   dust3.forEach((m,i)=>{m.position.y=.5+(i%4)*.6+.1*sin(t*1.4+i)})}
- })
+   crowdAnim(city.crowd,t,.7)
+   city.car2.position.x=2.8-step(.2,.7,p)*.8
+  }
+ },'night')
  // L4 — crane over the map, three pins slam
  shot(3,0xa8dcff,0x6aa84f,{keys:[
   [0,[0,1.2,6.4],[0,1.2,-1.4],46,.84],[.55,[0,3.0,5.8],[0,1.5,-1.7],46,.84],[1,[0,4.6,5.2],[0,1.7,-1.8],46,.84]]},(g,B)=>{
@@ -326,47 +463,33 @@ export function build(api){
   for(const[c,x,y,w,h]of lands){const b=box(map,c,x,y,.07,w,h,.05);b.rotation.z=x*.2}
   const pins=[[-1.15,.55],[.75,.8],[-.15,-.7]].map(([x,y])=>{
    const pin=group(map,x,y+.9,.35);ball(pin,lit(RED,1.5),0,.32,0,.17);rod(pin,0xdbeafe,[0,.2,0],[0,-.25,0],.035);return pin})
-  panel(g,-4.2,2.6,2.4,4.6,'paint',0x7ec8f7,1);panel(g,4.2,2.6,2.4,4.6,'paint',0x9fc8e8,2)
-  patch(g,-3,1.2,4,3,'blocks',0x8a9db5,1);patch(g,3,1,3.4,2.6,'blocks',0x7c8da6,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x6aa84f);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x6aa84f)
-  const table=group(g,-2.8,0,-3.2);box(table,0x5b4632,0,.75,0,2.2,.08,1);box(table,0x6f4525,-.9,.38,0,.12,.74,.8);box(table,0x6f4525,.9,.38,0,.12,.74,.8)
-  ball(table,0x3a6ea5,0,1.1,0,.28)
-  const flags=[]
-  for(let i=0;i<3;i++){const fl=curve(g,[RED,0xffd23f,TEAL][i],[[-3.8+i*3.8,3.5,-4.3],[-3.5+i*3.8,3.6,-4.3],[-3.2+i*3.8,3.45,-4.3]],.05);flags.push(fl)}
+  const off=office(g,4)
   const radio=group(g,3.4,0,-3.3);box(radio,0x222a38,0,.55,0,.8,1.1,.4);ring(radio,lit(0xffd23f,1.4),0,.9,.22,.07,.02)
-  crate(g,-4.2,-2.8,.9);barrel(g,4.2,-2.8)
-  fg(g,-4.6,3.1,1.1,2.2,.15,0x5b4632);fg(g,4.6,3.1,1.1,2.2,-.15,0x5b4632)
-  const motesL4=motes(g,9,-4,4,.5,3.4,-2.6,0xfff2c2)
   return(p,f,t)=>{
    pose(det,{...lane(det,-2.6,-.4,1.9,3.07*step(.05,.6,p),3.07,step(.05,.12,p)*(1-step(.55,.65,p))),
     r:2.6,aim:1,look:.5,shock:step(.7,1,p)})
    reach(det,1,V(g.position.x+.3,1.6,-1.9),.7*step(.65,.85,p))
    pins.forEach((pin,i)=>{const q=ease(step(.12+i*.24,.34+i*.24,p))
     pin.position.y=[.55,.8,-.7][i]+.9*(1-q);pin.scale.setScalar(1+.35*sin(q*pi))})
-   flags.forEach((fl,i)=>{fl.rotation.z=.05*sin(t*2+i*1.1)})
-   motesL4.forEach((m,i)=>{m.position.y=.5+(i%4)*.7+.1*sin(t*1.4+i)})}
+   crowdAnim(off.crowd,t,.6);off.bulb.rotation.z=.05*sin(t*1.5)
+  }
  })
- // L5 — DNA macro, camera climbs the helix; a detective crosses behind
+ // L5 — DNA macro, camera climbs the helix; detective crosses behind
  shot(4,0x10203f,0x0c1830,{orbit:[0,1.9,-1],keys:[
   [0,-.9,3.4,.7,44,.84],[.5,.3,3.0,1.9,44,.84],[1,1.5,2.5,3.1,44,.84]]},(g,B)=>{
   const helix=dna(g,0,1.9,-1,1.25)
   for(let i=0;i<26;i++)ball(g,lit(i%2?0x38e1ff:0xff5d8f,1.3),-3.4+(i*1.37)%6.8,.4+(i*.83)%3.8,-3.6+(i%4)*.5,.05)
   const det=B('det',-4.4,-3.6,pi/2)
-  panel(g,-3.8,2.6,2.4,4.6,'slate',0x1d3a5e,1);panel(g,3.8,2.6,2.4,4.6,'slate',0x24406a,2)
-  patch(g,-3,1.2,3.2,3,'slate',0x16263f,1);patch(g,3,1.2,3.2,3,'slate',0x1a2f4d,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x10203f);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x10203f)
+  const lb=lab(g,5,true)
   cyl(g,0x334155,0,.14,-1,1.3,.28)
-  const vials=[]
-  for(let i=0;i<4;i++){const v=group(g,-2.4+i*1.2,.8,-3.4);cyl(v,0x9fd8ef,0,.35,0,.13,.7);ball(v,lit(i%2?0x38e1ff:0xff5d8f,1.2),0,.15,0,.09);vials.push(v)}
-  const frags=motes(g,10,-3.4,3.4,.4,3.6,-2.8,0x8fd8ff)
-  const h5=bulb(g,-3.4,3.6,-3.6)
   return(p,f,t)=>{
    helix.rotation.y=t*1.1;helix.position.y=1.9+.14*sin(t*2)
    pose(det,{...lane(det,-4.4,-3.6,pi/2,3.2*step(.05,.7,p),3.2,step(.05,.12,p)*(1-step(.65,.75,p))),l:1.2,r:1.2})
-   vials.forEach((v,i)=>{v.position.y=.8+.05*sin(t*2+i*1.4)})
-   frags.forEach((m,i)=>{m.position.y=.4+(i%5)*.7+.15*sin(t*1.6+i*2);m.position.x=-3.4+((i*2.2+t*.3)%6.8)})
-   h5.rotation.z=.06*sin(t*1.5)}
- })
+   lb.vials.forEach((v,i)=>{v.position.y=.8+.05*sin(t*2+i*1.4)})
+   lb.dust.forEach((m,i)=>{m.position.y=.4+(i%5)*.7+.15*sin(t*1.6+i*2)})
+   lb.bulb.rotation.z=.06*sin(t*1.5)
+  }
+ },'night')
  // L6 — stamp of certainty cracks
  shot(5,0xf7d9a8,0x9a6b45,{keys:[
   [0,[0,2,5.8],[0,1.2,-.8],42,.84],[.55,[-.5,2.1,4.4],[-.6,1.6,-.9],42,.84],[1,[-.9,2.15,3],[-.9,1.95,-.8],42,.84]]},(g,B)=>{
@@ -379,23 +502,16 @@ export function build(api){
   box(stamp,RED,0,0,0,.95,.22,.7)
   const cracks=[]
   for(let i=0;i<5;i++){const c=rod(g,BLACK,[.45+i*.14,.905,-.75+(i%2)*.35],[.6+i*.13,.905,-.35-(i%2)*.2],.018);cracks.push(c)}
-  panel(g,-3.8,2.4,2.4,4.4,'paint',0xd9b98a,1);panel(g,3.8,2.4,2.4,4.4,'paint',0xc9a877,2)
-  patch(g,-3,1.2,4,3,'oak',0xa87f57,1);patch(g,3,1.2,3.4,2.6,'oak',0x9a6b45,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x9a6b45);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x9a6b45)
-  const cab=group(g,-3.4,0,-3.6);box(cab,0x5b6b7f,0,1.2,0,1.2,2.4,.8)
-  for(let i=0;i<3;i++)box(cab,0x334155,0,.7+i*.55,.42,.95,.4,.04)
+  const off=office(g,6)
   const inkPot=cyl(g,0x222a38,2.2,.95,-.6,.14,.25);ball(inkPot,0x38e1ff,0,.14,0,.1)
-  const phone=group(g,2.2,0,-2.9);box(phone,0x222a38,0,.5,0,.7,.5,.3);ring(phone,0xffe6a8,0,.62,.17,.08,.015)
-  plant(g,-4.2,-2.6)
-  const h6=bulb(g,-1.4,4,-3.6)
-  fg(g,-4.6,3,1.1,2,.15,0x8a5a33);fg(g,4.6,3,1.1,2,-.15,0x8a5a33)
   return(p,f,t)=>{
    const q=step(.18,.42,p),up=step(.55,.85,p)
    stamp.position.y=mix(2.3,1.02,ease(q))+up*1.1;stamp.rotation.z=.1*sin(q*pi)
    cracks.forEach((c,i)=>c.visible=p>.42+i*.05)
    pose(det,{...lane(det,-2.0,-1.5,pi/2,1.05*step(.05,.35,p),1.05,step(.05,.12,p)*(1-step(.32,.42,p))),
     r:2.3-1.6*up,aim:1,shock:step(.45,.75,p),angry:.4*step(.5,.8,p),look:.25})
-   h6.rotation.z=.06*sin(t*1.8)}
+   crowdAnim(off.crowd,t,.5);off.bulb.rotation.z=.06*sin(t*1.8)
+  }
  })
  // L7 — warehouse sweep: two detectives, doors, crates, flashlight beams
  shot(6,0x24365e,0x1d2a47,{keys:[
@@ -409,12 +525,7 @@ export function build(api){
   const crates=[]
   for(let i=0;i<5;i++){const c=box(g,i%2?0xb07a45:0x96683a,-2.4+i*1.25,.42,-1.9+(i%2)*.7,.85,.85,.85);c.userData.x=-2.4+i*1.25;c.userData.z=-1.9+(i%2)*.7;crates.push(c)}
   const beams=[glow(g,0xffd98a,-1.2,1.7,.2,1.9,.55),glow(g,0xffd98a,1.1,1.7,-.3,1.9,.55)]
-  panel(g,-4.4,2.4,2.4,4.4,'blocks',0x3a4763,1);panel(g,4.4,2.4,2.4,4.4,'blocks',0x424f6d,2)
-  patch(g,-3.2,1.4,4,3,'blocks',0x2b3547,1);patch(g,3.2,1.2,3.4,2.6,'blocks',0x333f55,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x24365e);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x24365e)
-  crate(g,-3.8,-2.6);crate(g,3.6,-2.8,.9);barrel(g,-4.4,-1.6);barrel(g,4.4,-1.4,0x6b7f9e)
-  const lb1=bulb(g,-2.4,3.8,-3.4),lb2=bulb(g,2.4,3.8,-3.4)
-  const dust7=motes(g,9,-4,4,.4,3.2,-1.2,0xffd98a)
+  const wh=warehouse(g)
   const nearCrate=ax=>{let bi=0,bd=1e9;crates.forEach((c,ci)=>{const d=Math.abs(ax-c.userData.x);if(d<bd){bd=d;bi=ci}});return{x:crates[bi].userData.x,z:crates[bi].userData.z,w:cl(.7*(1-bd/1.4),0,.7)}}
   return(p,f,t)=>{
    const tr=3.6*step(.05,.85,p),wk=step(.05,.12,p)*(1-step(.82,.92,p))
@@ -425,30 +536,27 @@ export function build(api){
    doors.forEach((d,i)=>d.rotation.y=-1.5*step(.1+i*.22,.4+i*.22,p))
    crates.forEach((c,i)=>{c.rotation.z=.5*step(.2+i*.12,.5+i*.12,p);c.position.y=.42+.25*sin(step(.2+i*.12,.5+i*.12,p)*pi)})
    beams[0].position.x=-1.2+.9*sin(t*2.2);beams[1].position.x=1.1-.9*sin(t*2.2+1)
-   lb1.rotation.z=.05*sin(t*1.5);lb2.rotation.z=.05*sin(t*1.5+1.1)
-   dust7.forEach((m,i)=>{m.position.y=.4+(i%5)*.55+.12*sin(t*1.3+i*1.7)})}
- })
- // L8 — wanted poster, money pile grows
+   wh.bulb1.rotation.z=.05*sin(t*1.5);wh.bulb2.rotation.z=.05*sin(t*1.5+1.1)
+   wh.dust.forEach((m,i)=>{m.position.y=.4+(i%5)*.55+.12*sin(t*1.3+i*1.7)})
+   crowdAnim(wh.crowd,t,.6)
+  }
+ },'night')
+ // L8 — wanted poster, money pile grows, city street
  shot(7,0x8fd0f5,0x6aa84f,{keys:[
   [0,[0,1,6.2],[0,.9,-1.8],44,.84],[.55,[0,1.35,5.6],[0,1.5,-2],44,.84],[1,[0,1.7,4.8],[0,2.1,-1.8],44,.84]]},(g,B)=>{
   const det=B('det',-2.1,-.6,.45)
   poster(g,.2,2.05,-2.6,1.25)
   const bills=[]
   for(let i=0;i<42;i++){const b=box(g,i%3?0x7ee2a0:0x4caf6d,-1.3+(i*1.93)%3.2,3.6,-1.5+(i%5)*.22,.52,.05,.3);bills.push(b)}
-  panel(g,-4,2.4,2.4,4.4,'paint',0x9fc8e8,1);panel(g,4.1,2.4,2.4,4.4,'paint',0x8fd0f5,2)
-  house(g,-5.2,-4,.85,0x7aa8d6,0x4a5a78);house(g,5.2,-4,.75,0x9ecbe8,0x6b4c2e)
-  patch(g,-3,1.2,3.4,2.8,'shore',0x7fb069,1);patch(g,3.2,1.2,3,2.4,'shore',0x8ac06a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x6aa84f);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x6aa84f)
-  for(let i=0;i<5;i++)tuft(g,-4.4+i*2.2,.8+(i%2)*.6,1.1)
-  const lv=leaves(g,6,-3.4,3.4,1.6)
-  lampPost(g,-3.6,.4)
-  const table8=group(g,-3.4,0,-3.2);box(table8,0x5b4632,0,.75,0,2.2,.08,1);box(table8,0x6f4525,-.9,.38,0,.12,.74,.8);box(table8,0x6f4525,.9,.38,0,.12,.74,.8)
-  fg(g,-4.6,3.1,1.1,2.2,.15,0x5b4632);fg(g,4.6,3.1,1.1,2.2,-.15,0x5b4632)
+  const city=street(g,8,false)
   return(p,f,t)=>{
    pose(det,{...lane(det,-3.0,-.6,pi/2,.9*step(.05,.3,p),.9,step(.05,.12,p)*(1-step(.27,.37,p))),r:2.6,aim:1,look:.45,happy:.5})
    bills.forEach((b,i)=>{const q=((p*1.6+i/42)%1);b.position.y=mix(4.1,.16+Math.floor(i/9)*.09,ease(q))
     b.rotation.set(q*5+i,q*3,i);b.visible=p>.05})
-   lv.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.15*sin(t*2+i*1.2);lf.position.x=-3.4+hash(i,9)*6.8+.12*sin(t*1.2+i)})}
+   crowdAnim(city.crowd,t,.8)
+   city.car1.position.x=-2.9+step(.15,.6,p)*.8
+   city.leaves.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.15*sin(t*2+i*1.2)})
+  }
  })
  // L9 — time-lapse clock, files bury the sleeping detective
  shot(8,0x33415e,0x2a3550,{keys:[
@@ -460,22 +568,15 @@ export function build(api){
   const hour=group(clock,0,0,.1),min=group(clock,0,0,.12)
   rod(hour,BLACK,[0,0,0],[0,.42,0],.045);rod(min,RED,[0,0,0],[0,.64,0],.03)
   const stack=files(g,.75,.86,-.75,11)
-  panel(g,-3.8,2.4,2.4,4.4,'paint',0x8a93b8,1);panel(g,3.8,2.4,2.4,4.4,'paint',0x7c88ad,2)
-  patch(g,-3,1.2,3.6,2.8,'oak',0x8a5a33,1);patch(g,3,1.2,3.2,2.4,'oak',0x9a6b45,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x33415e);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x33415e)
-  const cab9=group(g,-3.4,0,-3.6);box(cab9,0x5b6b7f,0,1.2,0,1.2,2.4,.8)
-  for(let i=0;i<3;i++)box(cab9,0x334155,0,.7+i*.55,.42,.95,.4,.04)
-  cyl(g,WHITE,2.2,1,.95,.14,.2)
-  const papers=scat(g,6,-2.6,2.6,-.4,1.4,[0xfff7e8,0xdbeafe,0xf7ead1])
-  plant(g,-4.2,-2.4)
-  const h9=bulb(g,0,4,-3.2)
+  const off=office(g,9,true)
   return(p,f,t)=>{
    hour.rotation.z=-p*tau*2;min.rotation.z=-p*tau*14
    stack.userData.items.forEach((b,i)=>b.visible=p>i/12)
    pose(det,{...lane(det,-.8,-2.6,0,.9*step(.05,.35,p),.9,step(.05,.12,p)*(1-step(.32,.42,p))),
     pitch:.55+.12*sin(t*1.4),l:.5,r:.5,tilt:.18,blink:.85})
-   h9.rotation.z=.05*sin(t*1.6);papers.forEach((pp,i)=>{pp.rotation.y=hash(i,5)*3.14+step(.1,.4,p)*.8})}
- })
+   crowdAnim(off.crowd,t,.4);off.bulb.rotation.z=.05*sin(t*1.6)
+  }
+ },'night')
  // L10 — empty CCTV wall, head meets desk
  shot(9,0x1e2a44,0x182238,{keys:[
   [0,[0,2.1,6.6],[0,1.8,-2],44,.84],[.55,[-.4,2.0,5.4],[-.4,1.6,-1.6],44,.84],[1,[0,1.9,4.6],[-.6,1.3,-1.2],44,.84]]},(g,B)=>{
@@ -486,21 +587,19 @@ export function build(api){
    const s=screen(g,-2.3+c*2.3,3.15-r*1.55,-3.9,1.95,1.3,r||c?0x12324d:0x1d4a5f)
    box(s,0x9fd8ef,-.55,-.32,.09,.5,.35,.02);box(s,0x9fd8ef,.62,-.42,.09,.42,.5,.02)
    const scan=box(s,lit(0x7ee2ff,1.4),0,.5,.1,1.9,.05,.02);scans.push(scan)}
-  panel(g,-4.4,2.4,2.4,4.4,'blocks',0x1e2a44,1);panel(g,4.4,2.4,2.4,4.4,'blocks',0x263352,2)
-  patch(g,-3.2,1.4,3.6,2.8,'slate',0x16223c,1);patch(g,3.2,1.2,3.2,2.4,'slate',0x1a2a4a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x1e2a44);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x1e2a44)
+  const off=office(g,10,true)
   const rack=group(g,-3.6,0,-3.6);box(rack,0x222a38,0,1.1,0,.8,2.2,.8)
   for(let i=0;i<4;i++)box(rack,lit(0x7ee2ff,1.3),0,.4+i*.45,.42,.55,.15,.03)
-  const radio=group(g,3.5,0,-3.3);box(radio,0x222a38,0,.55,0,.8,1.1,.4);ring(radio,lit(0xffd23f,1.4),0,.9,.22,.07,.02)
   const kb=group(g,-.4,0,1.6);box(kb,0x334155,0,.05,0,1.1,.1,.5);for(let i=0;i<6;i++)box(kb,0xdbeafe,-.4+i*.16,.11,0,.12,.03,.12)
-  const h10=bulb(g,0,4,-3.2)
   return(p,f,t)=>{
    scans.forEach((s,i)=>s.position.y=.55-1.1*((t*.7+i*.17)%1))
-   h10.rotation.z=.06*sin(t*1.5)
+   off.bulb.rotation.z=.06*sin(t*1.5)
    const bang=Math.max(0,sin(t*5.2))**3
    pose(det,{...lane(det,-.7,-2.4,0,.8*step(.05,.3,p),.8,step(.05,.12,p)*(1-step(.27,.37,p))),
-    pitch:.18+.5*bang,l:.7,r:.7,shock:.4,angry:.5})}
- })
+    pitch:.18+.5*bang,l:.7,r:.7,shock:.4,angry:.5})
+   crowdAnim(off.crowd,t,.3)
+  }
+ },'night')
  // L11 — asylum seeker fingerprints the form
  shot(10,0xf2e3c6,0xa87f57,{keys:[
   [0,[-1.6,1.9,5.8],[-.4,1.5,-1],42,.84],[.55,[-.4,1.6,4.0],[.2,1.3,-.8],42,.84],[1,[.75,1.35,2.4],[.75,1.05,-.7],42,.84]]},(g,B)=>{
@@ -511,14 +610,7 @@ export function build(api){
   const rings=[]
   for(let i=0;i<6;i++){const r=ring(print,0x334155,0,0,i*.004,.09+i*.055,.016);r.scale.y=1.35;rings.push(r)}
   const pad=cyl(g,0x1f2937,1.65,.9,-.55,.3,.07)
-  panel(g,-3.8,2.4,2.4,4.4,'paint',0xe8d8b8,1);panel(g,3.8,2.4,2.4,4.4,'paint',0xdcc99e,2)
-  patch(g,-3,1.2,3.6,2.8,'oak',0xb08a5a,1);patch(g,3,1.2,3.2,2.4,'oak',0xa87f57,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0xa87f57);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0xa87f57)
-  lampPost(g,-3.4,-3.4)
-  const stamp11=group(g,2.3,.95,-.5);cyl(stamp11,0x8a5a33,0,.2,0,.1,.4);ball(stamp11,0xa06a3d,0,.45,0,.13)
-  const papers11=scat(g,6,-2.4,2.4,-.2,1.2,[0xfff7e8,0xf7ead1,0xdbeafe])
-  plant(g,-4.2,-2.4)
-  const h11=bulb(g,0,4,-3.6)
+  const off=office(g,11)
   return(p,f,t)=>{
    const press=step(.2,.5,p)
    rings.forEach((r,i)=>{const q=step(.25+i*.07,.55+i*.07,p);r.scale.set(q,q*1.35,1);r.visible=q>0})
@@ -526,7 +618,8 @@ export function build(api){
     r:mix(.4,1.35,press),aim:1,pitch:.35,look:.4,shock:.3*step(.6,.9,p)})
    reach(man,1,V(g.position.x+.55,.95,-.62),press)
    pose(det,{look:.55,pitch:.25,r:.9,aim:1})
-   h11.rotation.z=.05*sin(t*1.7);papers11.forEach((pp,i)=>{pp.rotation.y=hash(i,6)*3.14+step(.05,.3,p)*.5})}
+   off.bulb.rotation.z=.05*sin(t*1.7);crowdAnim(off.crowd,t,.5)
+  }
  })
  // L12 — device screams red: the ghost
  shot(11,0x2b2440,0x241e36,{keys:[
@@ -540,61 +633,48 @@ export function build(api){
   ball(ghostIcon,lit(0xffd23f,1.6),0,.24,.08,.045)
   const alarm=glow(g,RED,-.9,2,-1.2,3.2,.0)
   cyl(g,0x475569,-.9,.95,-1.7,.09,.7)
-  panel(g,-3.8,2.4,2.4,4.4,'blocks',0x2b2440,1);panel(g,3.8,2.4,2.4,4.4,'blocks',0x332b4c,2)
-  patch(g,-3,1.4,3.4,2.8,'blocks',0x241e36,1);patch(g,3,1.2,3,2.4,'blocks',0x2b2440,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x2b2440);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x2b2440)
-  const rack12=group(g,-3.6,0,-3.6);box(rack12,0x222a38,0,1.1,0,.8,2.2,.8)
-  for(let i=0;i<4;i++)box(rack12,lit(0xff6b6b,1.3),0,.4+i*.45,.42,.55,.15,.03)
-  barrel(g,3.6,-2.8,0x475569)
-  const h12=bulb(g,-1.4,4,-3.4)
-  const dust12=motes(g,8,-3.4,3.4,.5,3.2,-2.4,0xff9a9a)
+  const lb=lab(g,12,true)
   return(p,f,t)=>{
    const on=step(.22,.4,p),pulse=on*(.55+.45*sin(t*14))
    ghostIcon.position.y=mix(-1.1,-.05,ease(on));ghostIcon.visible=on>0
    alarm.material.opacity=.65*pulse
    pose(det,{...lane(det,2.4,-1.2,-pi/2,.95*step(.05,.3,p),.95,step(.05,.12,p)*(1-step(.27,.37,p))),
     shock:on,l:2.5*on,r:2.5*on,look:-.6,say:.7*on})
-   h12.rotation.z=.06*sin(t*1.6);dust12.forEach((m,i)=>{m.position.y=.5+(i%4)*.6+.1*sin(t*1.4+i)})}
- })
+   lb.bulb.rotation.z=.06*sin(t*1.6)
+   lb.dust.forEach((m,i)=>{m.position.y=.5+(i%4)*.6+.1*sin(t*1.4+i)})
+  }
+ },'night')
  // L13 — detective looks man / poster / man; shrug
  shot(12,0xf2e3c6,0xa87f57,{keys:[
   [0,[0,1.95,6.2],[0,1.6,-1.4],44,.84],[.5,[.8,1.95,5.6],[.4,1.6,-1.4],44,.84],[1,[0,1.95,5],[0,1.6,-1.4],44,.84]]},(g,B)=>{
   const det=B('det',0,-1.2,0),man=B('asylum',2.15,-1.35,-.3)
   poster(g,-2.2,2,-2.7,1.05)
-  panel(g,-4,2.4,2.4,4.4,'paint',0xe8d8b8,1);panel(g,4,2.4,2.4,4.4,'paint',0xdcc99e,2)
-  patch(g,-3,1.2,3.4,2.8,'oak',0xb08a5a,1);patch(g,3,1.2,3,2.4,'oak',0xa87f57,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0xa87f57);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0xa87f57)
-  lampPost(g,-3.5,-3.4)
-  const papers13=scat(g,6,-3,3,.2,1.6,[0xfff7e8,0xf7ead1])
-  desk(g,-3.2,-3.2,2.2)
+  const off=office(g,13)
   return(p,f,t)=>{
    const look=sin(t*4.6)
-   papers13.forEach((pp,i)=>{pp.rotation.y=hash(i,4)*3.14+step(.05,.4,p)*.6})
    pose(det,{...lane(det,-.6,-1.2,pi/2,.6*step(.05,.3,p),.6,step(.05,.12,p)*(1-step(.27,.37,p))),
     look:look*.95,shock:.75,l:.9,r:.9,tilt:.14*look})
    const shrug=.5+.5*sin(t*3.4)
    pose(man,{...lane(man,2.7,-1.35,-pi/2,.55*step(.05,.3,p),.55,step(.05,.12,p)*(1-step(.27,.37,p))),
-    l:1.15+.55*shrug,r:1.15+.55*shrug,tilt:.16*sin(t*3.4),happy:.25})}
+    l:1.15+.55*shrug,r:1.15+.55*shrug,tilt:.16*sin(t*3.4),happy:.25})
+   crowdAnim(off.crowd,t,.6)
+  }
  })
- // L14 — dolly-zoom on the detective, background stretches
+ // L14 — dolly-zoom on the detective, city background stretches
  shot(13,0x7ec8f7,0x5b8c5a,{keys:[
   [0,[0,1.95,4.6],[0,1.85,-1],56,.84],[.5,[0,1.95,3.5],[0,1.85,-1],44,.84],[1,[0,1.95,2.5],[0,1.85,-1],30,.84]]},(g,B)=>{
   const det=B('det',0,-1,0)
-  const bg=[]
-  for(let i=0;i<6;i++){const b=box(g,[RED,TEAL,0xffd23f,BLUE,PINK,0x7c5cff][i],-3.4+i*1.36,1.5,-4,1,3,.5);bg.push(b)}
+  const city=street(g,14,false)
   tape(g,0,.8,.6,5)
-  patch(g,-3,1.2,3.4,2.8,'shore',0x7fb069,1);patch(g,3,1.2,3,2.4,'shore',0x8ac06a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x5b8c5a);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x5b8c5a)
-  lampPost(g,-3.8,-3.4);lampPost(g,3.8,-3.4)
-  house(g,-5.4,-3.9,.8,0x7aa8d6,0x4a5a78);house(g,5.4,-3.9,.8,0x9ecbe8,0x6b4c2e)
-  const grass14=[]
-  for(let i=0;i<6;i++)grass14.push(tuft(g,-4.2+i*1.7,.9+(i%2)*.5,1.1))
-  scat(g,7,-4,4,-.2,1.8,[0x9aa3ad,0xf7b500,0xdbeafe])
+  const bg=[]
+  for(let i=0;i<3;i++){const b=box(g,[RED,TEAL,0xffd23f][i],-3+i*3,3.2,-4.2,1,1.2,.3);bg.push(b)}
   return(p,f,t)=>{
-   bg.forEach((b,i)=>{b.scale.x=1+2.6*p;b.position.x=(-3.4+i*1.36)*(1+.55*p)})
+   bg.forEach((b,i)=>{b.scale.x=1+2.6*p;b.position.x=(-3+i*3)*(1+.55*p)})
    pose(det,{...lane(det,0,-2.2,0,1.2*step(.05,.35,p),1.2,step(.05,.12,p)*(1-step(.32,.42,p))),
     shock:.9,look:.12*sin(t*7),tilt:.1*sin(t*5),l:1.1,r:1.1,say:.4})
-   grass14.forEach((gr,i)=>{gr.rotation.z=.1*sin(t*1.8+i*1.3)})}
+   crowdAnim(city.crowd,t,.7)
+   city.car1.position.x=-2.9+step(.1,.5,p)*.6
+  }
  })
  // L15 — flashback panels, a swab in every scene
  shot(14,0x33415e,0x2a3550,{keys:[
@@ -604,21 +684,17 @@ export function build(api){
   for(let i=0;i<3;i++){const pn=group(g,(i-1)*2.5,0,-2.2-i*1.1)
    box(pn,[0x7ec8f7,0xf2c14e,0xf49ac1][i],0,1.9,-.7,2.2,3.4,.16)
    tape(pn,0,1.05,.25,2.1)
-   const hand=ball(pn,0xf2c49b,.55,1.55,.45,.17,.14,.2)
+   ball(pn,0xf2c49b,.55,1.55,.45,.17,.14,.2)
    const sw=swab(pn,.55,1.75,.5,.62,.7)
-   panels.push({pn,sw,hand})}
-  panel(g,-4.4,2.4,2.4,4.4,'blocks',0x33415e,1);panel(g,4.4,2.4,2.4,4.4,'blocks',0x3a4663,2)
-  patch(g,-3.2,1.4,3.4,2.8,'blocks',0x2a3550,1);patch(g,3.2,1.2,3,2.4,'blocks',0x33415e,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x33415e);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x33415e)
-  crate(g,-3.8,-2.8);crate(g,3.6,-2.8,.9);barrel(g,4.4,-1.6)
-  const h15=bulb(g,0,4,-3.6)
-  const dust15=motes(g,8,-4,4,.4,3.2,-2.6,0xbfd9ff)
+   panels.push({pn,sw})}
+  const city=street(g,15,true)
   return(p,f,t)=>{
    pose(det,{...lane(det,-2.6,-.4,pi/2,.7*step(.05,.3,p),.7,step(.05,.12,p)*(1-step(.27,.37,p))),r:2.5,aim:1,look:.5,shock:.5})
    pose(sus,{...lane(sus,2.8,-2.6,-pi/2,.6*step(.05,.3,p),.6,step(.05,.12,p)*(1-step(.27,.37,p))),l:.9,r:.9,look:-.4})
    panels.forEach(({pn,sw},i)=>{pn.position.z=-2.2-i*1.1+1.5*p;sw.rotation.z=.7+.25*sin(t*4+i*2)})
-   h15.rotation.z=.05*sin(t*1.5);dust15.forEach((m,i)=>{m.position.y=.4+(i%4)*.6+.1*sin(t*1.3+i)})}
- })
+   crowdAnim(city.crowd,t,.6)
+  }
+ },'night')
  // L16 — the swab, centre stage, orbit
  shot(15,0x141c33,0x10182a,{orbit:[0,1.8,-1],keys:[
   [0,-.8,4.2,2,42,.84],[.5,0,3.8,2.15,42,.84],[1,.8,3.4,2.3,42,.84]]},(g,B)=>{
@@ -627,21 +703,18 @@ export function build(api){
   glow(g,0xfff2c2,0,2.1,-.7,4.6,.5)
   cyl(g,0x334155,0,.14,-1,1.15,.28)
   for(let i=0;i<18;i++)ball(g,lit(0xfff2c2,1.2),-3+(i*1.71)%6,.6+(i*.97)%3.4,-3.4+(i%3)*.6,.04)
-  panel(g,-4,2.4,2.4,4.4,'slate',0x141c33,1);panel(g,4,2.4,2.4,4.4,'slate',0x1a243e,2)
-  patch(g,-3.2,1.4,3.4,2.8,'slate',0x10182a,1);patch(g,3.2,1.2,3,2.4,'slate',0x141d30,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x141c33);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x141c33)
+  const lb=lab(g,16,true)
   const spots=[]
   for(let i=0;i<2;i++){const s=group(g,-2.2+i*4.4,0,-3.2);cyl(s,0x334155,0,1.1,0,.06,2.2);ball(s,lit(0xfff2c2,2.2),0,2.25,0,.13);spots.push(s)}
-  crate(g,-4.2,-2.8,.9);barrel(g,4.2,-2.8)
-  const dust16=motes(g,9,-3.6,3.6,.4,3.4,-2.4,0xfff2c2)
-  const h16=bulb(g,0,4,-3.6)
   return(p,f,t)=>{
    hero.rotation.y=t*.9;hero.position.y=1.85+.12*sin(t*2.2)
    pose(det,{...lane(det,-2.6,-.4,pi/2,.7*step(.05,.3,p),.7,step(.05,.12,p)*(1-step(.27,.37,p))),
     pitch:-.32,look:.45,shock:.65,l:.8,r:1.6,aim:1})
    spots.forEach((s,i)=>{s.rotation.z=.04*sin(t*1.4+i*1.1)})
-   dust16.forEach((m,i)=>{m.position.y=.4+(i%5)*.6+.1*sin(t*1.5+i)});h16.rotation.z=.05*sin(t*1.6)}
- })
+   lb.dust.forEach((m,i)=>{m.position.y=.4+(i%5)*.6+.1*sin(t*1.5+i)})
+   lb.bulb.rotation.z=.05*sin(t*1.6)
+  }
+ },'night')
  // L17 — germs flee the sterilising steam; worker crosses behind
  shot(16,0xbfe8e2,0x7fb5ad,{keys:[
   [0,[0,1.9,6],[0,1.7,-1],42,.84],[.55,[-.4,1.95,4.6],[.2,1.8,-1.2],42,.84],[1,[.8,2,3.2],[.8,1.9,-1],42,.84]]},(g,B)=>{
@@ -655,12 +728,7 @@ export function build(api){
   const steam=[]
   for(let i=0;i<14;i++){const s=ball(g,0xffffff,-1.6+(i*1.13)%3.4,.5,-.6+(i%3)*.4,.2);steam.push(s)}
   const worker=B('worker',-3.6,-3.4,pi/2)
-  panel(g,-4,2.4,2.4,4.4,'paint',0xcfe8e2,1);panel(g,4,2.4,2.4,4.4,'paint',0xbfe8e2,2)
-  patch(g,-3,1.2,3.4,2.8,'blocks',0x7fb5ad,1);patch(g,3,1.2,3,2.4,'blocks',0x8fc4bc,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x7fb5ad);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x7fb5ad)
-  for(let i=0;i<3;i++){const tk=cyl(g,0x9fd8ef,-3.2+i*3.2,1,-3.4,.4,2);ball(tk,0xbfd9ff,0,2.1,0,.28)}
-  const h17=bulb(g,0,4,-3.4)
-  const motes17=motes(g,8,-3.4,3.4,.4,3.2,-2.6,0xffffff)
+  const lb=lab(g,17,false)
   return(p,f,t)=>{
    hero.rotation.y=.4*sin(t*1.6)
    germs.forEach((gm,i)=>{const q=ease(step(.15,.85,p)),dir=i%2?1:-1
@@ -668,7 +736,9 @@ export function build(api){
     gm.rotation.z=dir*q*5;gm.scale.setScalar(1-.45*q)})
    steam.forEach((s,i)=>{const q=(t*.55+i/14)%1;s.position.y=.45+q*2.6;s.scale.setScalar(.16+q*.34)})
    pose(worker,{...lane(worker,-3.6,-3.4,pi/2,2.8*step(.05,.6,p),2.8,step(.05,.12,p)*(1-step(.55,.65,p))),l:1.2,r:1.2,happy:.3})
-   h17.rotation.z=.05*sin(t*1.5);motes17.forEach((m,i)=>{m.position.y=.4+(i%4)*.6+.1*sin(t*1.6+i)})}
+   lb.bulb.rotation.z=.05*sin(t*1.5)
+   lb.dust.forEach((m,i)=>{m.position.y=.4+(i%4)*.6+.1*sin(t*1.6+i)})
+  }
  })
  // L18 — DNA still clinging to the cotton, waving; detective crosses behind
  shot(17,0x1b2a4a,0x16223c,{orbit:[0,1.85,-1],keys:[
@@ -680,22 +750,17 @@ export function build(api){
   const arm=rod(helix,lit(0x38e1ff,1.5),[.2,.75,0],[.72,1.15,0],.05)
   glow(g,0xbfd9ff,-.3,1.9,-.6,3.6,.4)
   const det=B('det',-4.2,-3.6,pi/2)
-  panel(g,-3.8,2.4,2.4,4.4,'slate',0x1b2a4a,1);panel(g,3.8,2.4,2.4,4.4,'slate',0x22365a,2)
-  patch(g,-3,1.2,3.2,2.8,'slate',0x16223c,1);patch(g,3,1.2,3,2.4,'slate',0x1a2a4a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x1b2a4a);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x1b2a4a)
+  const lb=lab(g,18,true)
   cyl(g,0x334155,0,.14,-1,1.2,.28)
-  const vials18=[]
-  for(let i=0;i<4;i++){const v=group(g,-2.4+i*1.2,.8,-3.4);cyl(v,0x9fd8ef,0,.35,0,.13,.7);ball(v,lit(0x38e1ff,1.2),0,.15,0,.09);vials18.push(v)}
-  const frags18=motes(g,10,-3.4,3.4,.4,3.4,-2.8,0x8fd8ff)
-  const h18=bulb(g,-3.4,3.6,-3.6)
   return(p,f,t)=>{
    helix.rotation.y=t*1.5;helix.position.y=2+.12*sin(t*3)
    arm.rotation.z=.5*sin(t*7);cotton.rotation.y=.25*sin(t*1.8)
    pose(det,{...lane(det,-4.2,-3.6,pi/2,3*step(.05,.65,p),3,step(.05,.12,p)*(1-step(.6,.7,p))),l:1.2,r:1.2})
-   vials18.forEach((v,i)=>{v.position.y=.8+.05*sin(t*2+i*1.3)})
-   frags18.forEach((m,i)=>{m.position.y=.4+(i%5)*.6+.12*sin(t*1.5+i)})
-   h18.rotation.z=.06*sin(t*1.5)}
- })
+   lb.vials.forEach((v,i)=>{v.position.y=.8+.05*sin(t*2+i*1.3)})
+   lb.dust.forEach((m,i)=>{m.position.y=.4+(i%5)*.6+.12*sin(t*1.5+i)})
+   lb.bulb.rotation.z=.06*sin(t*1.5)
+  }
+ },'night')
  // L19 — production line track to the worker; question mark falls
  shot(18,0xa8dcff,0x8a93a3,{keys:[
   [0,[-3,2,6],[-2.2,1.3,-1.4],45,.84],[.55,[0,2,5.4],[0,1.45,-1.5],45,.84],[1,[1.4,1.95,4.6],[1.5,1.6,-1.2],45,.84]]},(g,B)=>{
@@ -709,14 +774,7 @@ export function build(api){
   for(let i=0;i<8;i++){const pk=group(belt,-3+i*.85,1.06,0)
    box(pk,0xe0f2fe,0,0,0,.6,.3,.42);swab(pk,0,.02,.24,.3,pi/2);packs.push(pk)}
   const q=qmark(g,1.65,2.85,-1.35)
-  panel(g,-4.4,2.4,2.4,4.4,'paint',0xa8dcff,1);panel(g,4.4,2.4,2.4,4.4,'paint',0x9fc8e8,2)
-  patch(g,-3.2,1.4,3.6,2.8,'blocks',0x8a93a3,1);patch(g,3.2,1.2,3.2,2.4,'blocks',0x9aa3ad,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x8a93a3);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x8a93a3)
-  const shelf=group(g,-3.8,0,-3.6);box(shelf,0x334155,0,1.6,0,2.2,.08,1)
-  for(let i=0;i<3;i++)box(shelf,0x9fd8ef,-.7+i*.7,1.8,0,.5,.35,.5)
-  crate(g,-4.2,-2.8,.9);barrel(g,4.2,-2.8)
-  const h19a=bulb(g,-2.4,4,-3.4),h19b=bulb(g,2.4,4,-3.4)
-  const dust19=motes(g,9,-4,4,.4,3.2,-2.4,0xfff2c2)
+  const fac=factory(g,19)
   return(p,f,t)=>{
    rollers.forEach(r=>r.rotation.y=t*7)
    packs.forEach((pk,i)=>{pk.position.x=-3.2+((i*.85+t*1.15)%6.6)})
@@ -725,8 +783,10 @@ export function build(api){
    pose(worker,{...lane(worker,-1.2,-1.35,pi/2,2.85*step(.05,.5,p),2.85,step(.05,.12,p)*(1-step(.48,.58,p))),
     l:1.2+.5*sin(t*5),r:1.2-.5*sin(t*5),aim:1,happy:.35,pitch:.18})
    reach(worker,1,V(g.position.x+1.65,1.15,-1.5),.6*step(.55,.7,p))
-   h19a.rotation.z=.05*sin(t*1.5);h19b.rotation.z=.05*sin(t*1.5+1.1)
-   dust19.forEach((m,i)=>{m.position.y=.4+(i%5)*.55+.1*sin(t*1.4+i)})}
+   fac.bulb1.rotation.z=.05*sin(t*1.5);fac.bulb2.rotation.z=.05*sin(t*1.5+1.1)
+   fac.dust.forEach((m,i)=>{m.position.y=.4+(i%5)*.55+.1*sin(t*1.4+i)})
+   crowdAnim(fac.crowd,t,.7)
+  }
  })
  // L20 — she just goes to work: door, bag on hook, innocent smile
  shot(19,0xffe3b3,0x9a6b45,{keys:[
@@ -738,31 +798,26 @@ export function build(api){
   const hook=group(g,2.1,2.35,-2.6);rod(hook,0x8a5a33,[-.5,0,0],[.5,0,0],.04)
   const bag=group(hook,.25,-.1,.15)
   box(bag,PINK,0,-.42,0,.55,.62,.24);curve(bag,0xd14d7e,[[-.18,-.12,0],[-.14,.18,0],[.14,.18,0],[.18,-.12,0]],.035)
+  const fac=factory(g,20)
   const belt=group(g,2.3,0,-.6);box(belt,0x334155,0,.82,0,2.6,.16,1)
-  for(let i=0;i<3;i++){const pk=box(belt,0xe0f2fe,-.8+i*.8,1.05,0,.55,.28,.4)}
-  panel(g,-4,2.4,2.4,4.4,'paint',0xffe3b3,1);panel(g,4,2.4,2.4,4.4,'paint',0xffd9a8,2)
-  patch(g,-3,1.2,3.4,2.8,'oak',0xa87f57,1);patch(g,3,1.2,3,2.4,'oak',0x9a6b45,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x9a6b45);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x9a6b45)
-  const shelf=group(g,-3.8,0,-3.6);box(shelf,0x8a5a33,0,1.9,0,2,.08,.7)
-  for(let i=0;i<3;i++)box(shelf,0xdbeafe,-.6+i*.6,2.1,0,.4,.35,.4)
-  ball(shelf,0x3f9e4d,0,2.15,.1,.22,.3,.22)
-  plant(g,-4.2,-2.4)
-  const h20=bulb(g,0,4,-3.4)
-  const papers20=scat(g,6,-3,3,.2,1.6,[0xfff7e8,0xf7ead1])
+  for(let i=0;i<3;i++)box(belt,0xe0f2fe,-.8+i*.8,1.05,0,.55,.28,.4)
   return(p,f,t)=>{
    door.rotation.y=-1.7*ease(step(.05,.45,p));bag.rotation.z=.28*sin(t*2.4)*step(.3,.6,p)
-   h20.rotation.z=.05*sin(t*1.5);papers20.forEach((pp,i)=>{pp.rotation.y=hash(i,5)*3.14+step(.05,.4,p)*.6})
+   fac.bulb1.rotation.z=.05*sin(t*1.5)
    pose(worker,{...lane(worker,-1.55,-2.85,1.458,3.57*step(.05,.6,p),3.57,step(.05,.12,p)*(1-step(.55,.65,p))),
     happy:.9,l:.65,r:1.7*step(.35,.65,p),look:.3,pitch:-.05})
-   reach(worker,1,V(g.position.x+2.35,1.95,-2.45),.8*step(.65,.8,p))}
+   reach(worker,1,V(g.position.x+2.35,1.95,-2.45),.8*step(.65,.8,p))
+   crowdAnim(fac.crowd,t,.5)
+  }
  })
- // L21 — years: detectives run, cut to tea
+ // L21 — years: detectives run through the city, cut to tea
  shot(20,0x8fd0f5,0x6aa84f,{keys:[
   [0,[0,1.9,6.4],[0,1.5,-1.4],45,.84],[.55,[-.3,1.9,5.8],[0,1.5,-1.4],45,.84],[1,[0,1.9,5.2],[0,1.5,-1.4],45,.84]]},(g,B)=>{
   const runG=group(g),teaG=group(g)
   const d1=B('det',-1.1,-1,.25),d2=B('det',1.05,-1.5,-.2)
   const stripes=[]
   for(let i=0;i<8;i++){const s=box(runG,i%2?WHITE:TEAL,-4+i*1.15,.04,-.4,.55,.05,3.4);stripes.push(s)}
+  const city=street(runG,21,false)
   const worker=B('worker',.9,-1.35,-.3)
   desk(teaG,-.7,-.8,2.6)
   const cup=group(teaG,-.55,1.02,-.7);cyl(cup,WHITE,0,0,0,.17,.24);ring(cup,WHITE,.2,0,0,.1,.03)
@@ -771,14 +826,7 @@ export function build(api){
   for(let i=0;i<5;i++)steam.push(ball(teaG,0xffffff,-.55,1.3,-.7,.07))
   const clock=group(teaG,-2.2,2.8,-3.4);cyl(clock,WHITE,0,0,0,.6,.09).rotation.x=pi/2
   const hand=group(clock,0,0,.08);rod(hand,RED,[0,0,0],[0,.48,0],.035)
-  patch(runG,-3,1.2,3.4,2.8,'shore',0x7fb069,1);patch(runG,3,1.2,3,2.4,'shore',0x8ac06a,2)
-  banner(runG,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x6aa84f);banner(runG,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x6aa84f)
-  for(let i=0;i<4;i++)tuft(runG,-4+i*2.2,.8+(i%2)*.5,1.1)
-  lampPost(runG,-3.8,-3.4);lampPost(runG,3.8,-3.4)
-  const shelf21=group(teaG,-2.4,0,-3.4);box(shelf21,0x8a5a33,0,1.9,0,2,.08,.7)
-  for(let i=0;i<3;i++)box(shelf21,0xdbeafe,-.6+i*.6,2.1,0,.4,.35,.4)
-  plant(teaG,-3.6,-3.0)
-  const h21=bulb(teaG,0,4,-3.4)
+  const fac=factory(teaG,22)
   return(p,f,t)=>{
    const tea=p>=.52
    runG.visible=!tea;teaG.visible=tea
@@ -786,13 +834,16 @@ export function build(api){
    if(!tea){
     stripes.forEach((s,i)=>s.position.x=-4.6+((i*1.15+t*4.4)%9.2))
     pose(d1,{...lane(d1,-3.4,-1.1,pi/2,6.8*step(0,.52,p),6.8,1,true),l:1.5+1.1*sin(t*10),r:1.5-1.1*sin(t*10),pitch:.28,shock:.4})
-    pose(d2,{...lane(d2,-3.0,-2.2,pi/2,5.6*step(.08,.52,p),5.6,1,true),l:1.5-1.1*sin(t*10+1),r:1.5+1.1*sin(t*10+1),pitch:.28,shock:.4})}
+    pose(d2,{...lane(d2,-3.0,-2.2,pi/2,5.6*step(.08,.52,p),5.6,1,true),l:1.5-1.1*sin(t*10+1),r:1.5+1.1*sin(t*10+1),pitch:.28,shock:.4})
+    crowdAnim(city.crowd,t,.8)
+    city.car1.position.x=-2.9+step(.05,.5,p)*1.2
+   }
    else{
     hand.rotation.z=-t*2.2
     steam.forEach((s,i)=>{const q=(t*.6+i/5)%1;s.position.y=1.28+q*.75;s.position.x=-.55+.12*sin(t*3+i);s.scale.setScalar(.05+q*.09)})
     pose(worker,{happy:.85,r:1.55,aim:1,look:-.45,pitch:.12})
     reach(worker,1,V(g.position.x-.55,1.12,-.7),.85)
-    h21.rotation.z=.05*sin(t*1.5)}}
+    fac.bulb1.rotation.z=.05*sin(t*1.5);crowdAnim(fac.crowd,t,.4)}}
  })
  // L22 — open a fresh swab, dive into cotton, loop to L1 framing
  shot(21,0x7ec8f7,0x5b8c5a,{keys:[
@@ -805,14 +856,7 @@ export function build(api){
   const hero=swab(pack,0,.15,.22,.78,0)
   const cotton=[]
   for(let i=0;i<16;i++){const a=i*2.39;const c=ball(g,WHITE,1.15+.8*sin(a),1.9+.7*cos(a*1.3),1.6,.24);cotton.push(c)}
-  panel(g,-4,2.4,2.4,4.4,'paint',0x9fc8e8,1);panel(g,4.1,2.4,2.4,4.4,'paint',0x8fd0f5,2)
-  house(g,-5.6,-3.9,.85,0x7aa8d6,0x4a5a78);house(g,5.6,-4,.8,0x9ecbe8,0x6b4c2e)
-  lampPost(g,-3.4,.6);lampPost(g,3.6,.2)
-  patch(g,-3.2,.6,3.4,2.6,'shore',0x7fb069,1);patch(g,3.4,.8,3,2.2,'shore',0x8ac06a,2)
-  banner(g,-5.2,2.2,-1.2,1.1,4.4,pi/2,0x5b8c5a);banner(g,5.2,2.2,-1.2,1.1,4.4,-pi/2,0x5b8c5a)
-  for(let i=0;i<5;i++)tuft(g,-4.4+i*2.2,.4+(i%2)*.5,1.1)
-  const lv=leaves(g,6,-3.4,3.4,1.7)
-  fg(g,-4.6,3.1,1.1,2.4,.15,0x3f7d4e);fg(g,4.6,3.1,1.1,2.4,-.15,0x3f7d4e)
+  const city=street(g,23,false)
   return(p,f,t)=>{
    const open=ease(step(.12,.45,p)),dive=ease(step(.55,.92,p))
    flap.rotation.x=-2.2*open;hero.position.y=.15+open*.85;hero.rotation.z=.3*open
@@ -820,7 +864,10 @@ export function build(api){
     c.position.z=1.6-dive*1.15})
    pose(ghost,{...lane(ghost,0,-1.5,0,.25*step(.05,.3,p),.25,step(.05,.12,p)*(1-step(.27,.37,p))),l:.5,r:.5,tilt:.08*sin(t*1.6)});ghost.q.rotation.y=.5*sin(t*1.8)
    pose(det,{...lane(det,-2.3,.75,pi/2,.55*step(.05,.3,p),.55,step(.05,.12,p)*(1-step(.27,.37,p))),look:.55,shock:.8,r:2.5,aim:1})
-   lv.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.15*sin(t*2+i*1.2);lf.position.x=-3.4+hash(i,9)*6.8+.12*sin(t*1.2+i)})}
+   crowdAnim(city.crowd,t,.7)
+   city.car2.position.x=2.8-step(.2,.7,p)*.7
+   city.leaves.forEach((lf,i)=>{lf.position.y=.5+hash(i,10)*.6+.15*sin(t*2+i*1.2)})
+  }
  })
 
  return (f,t)=>{
@@ -828,7 +875,10 @@ export function build(api){
   const [a,b]=R[i],p=cl((f-a)/(b-a)),sh=shots[i]
   shots.forEach((s,j)=>{s.g.visible=j===i;s.figs.forEach(fig=>fig.a.visible=j===i)})
   sh.update(p,f,t)
-  light(sh.x,0,1)
+  const night=sh.mood==='night',dusk=sh.mood==='dusk'
+  light(sh.x,0,night?.38:dusk?.78:1)
+  sunLight.color.set(night?0x9db8ff:0xfff1d6)
+  if(scene.fog){scene.fog.density=night?.042:dusk?.034:.029;scene.fog.color.set(night?0x16233f:0x294273)}
   practical.position.set(sh.x,3.2,3.4)
   practical.intensity=i===11?14*(0.6+0.4*sin(t*14)):i===15?16:7
   practical.color.set(i===11?0xff3344:0xffc98a)
