@@ -1,0 +1,36 @@
+name: cartoon-shorts-test
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/cartoon-shorts.yml']
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libegl-dev libopengl-dev zlib1g-dev ffmpeg mesa-utils libegl1-mesa-dev libgl1-mesa-dri
+      - name: Download skill
+        run: |
+          curl -L 'https://drive.google.com/uc?export=download&id=1j22X2hti95l9PXGzxn8nsQ7-mMXEvghK' -o cartoon-shorts.zip
+          unzip -q cartoon-shorts.zip
+          ls cartoon-shorts
+      - name: Check
+        run: python3 cartoon-shorts/scripts/short.py check
+      - name: Render demo preview
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          EGL_PLATFORM: surfaceless
+        run: |
+          mkdir -p work && cp cartoon-shorts/films/demo.cpp work/
+          python3 cartoon-shorts/scripts/short.py preview work/demo.cpp || python3 cartoon-shorts/scripts/short.py sheet work/demo.cpp
+          find . -name '*.mp4' -o -name '*.jpg' | head -50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cartoon-shorts-test
+          path: |
+            work/out/**
+            **/sheet*.jpg
+            **/*.mp4
