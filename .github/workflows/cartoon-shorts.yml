@@ -2,7 +2,7 @@ name: cartoon-shorts-test
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/cartoon-shorts.yml', 'films/khokha.cpp']
+    paths: ['.github/workflows/cartoon-shorts.yml', 'films/pants.cpp']
 jobs:
   render:
     runs-on: ubuntu-24.04
@@ -28,9 +28,9 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           EGL_PLATFORM: surfaceless
         run: |
-          mkdir -p work && cp films/khokha.cpp work/
-          python3 cartoon-shorts/scripts/short.py sheet work/khokha.cpp
-          python3 cartoon-shorts/scripts/short.py preview work/khokha.cpp
+          mkdir -p work && cp films/pants.cpp films/pants_timing.txt work/
+          python3 cartoon-shorts/scripts/short.py sheet work/pants.cpp
+          python3 cartoon-shorts/scripts/short.py film work/pants.cpp
           find work -type f | head -50
       - uses: actions/upload-artifact@v4
         if: always()
