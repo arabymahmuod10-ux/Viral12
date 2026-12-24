@@ -1,0 +1,28 @@
+# Timing of pants.cpp — one line per shot: name  seconds  speed
+# A longer shot plays on, a shorter one loses its end. Speed 0.5 = slow motion. 0 seconds leaves a shot out.
+# The order of the lines is the order of the film. Total: 60.56 s.
+explode          1.5  1
+throwWindow      2.2  1
+notAlone         1.8  1
+fireClothes      2.6  1
+wearingBurning   2.0  1
+clothesline      2.6  1
+whatCauses       2.0  1
+sunCurse         1.8  1
+yellowFlower     3.4  1
+cowPoison        2.2  1
+meadowsFull      1.8  1
+farmersMad       1.8  1
+milk             2.4  1
+govt             2.8  1
+sprayCan         2.0  1
+flowerVanishes   2.0  1
+sprayMorning     3.4  1
+sprayNight       3.4  1
+waterEvaporates  2.6  1
+fabricCrystals   2.8  1
+givesOxygen      1.8  1
+matchWaiting     2.6  1
+heaterBump       2.8  1
+flowerStill      2.8  1
+finalFlower      3.46 1
