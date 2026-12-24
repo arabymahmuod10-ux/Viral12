@@ -2,7 +2,7 @@ name: cartoon-shorts-test
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/cartoon-shorts.yml']
+    paths: ['.github/workflows/cartoon-shorts.yml', 'films/khokha.cpp']
 jobs:
   render:
     runs-on: ubuntu-24.04
@@ -11,6 +11,7 @@ jobs:
       EGL_PLATFORM: surfaceless
       MESA_GL_VERSION_OVERRIDE: '4.5'
     steps:
+      - uses: actions/checkout@v4
       - name: Install deps
         run: |
           sudo apt-get update
@@ -27,14 +28,15 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
           EGL_PLATFORM: surfaceless
         run: |
-          mkdir -p work && cp cartoon-shorts/films/demo.cpp work/
-          python3 cartoon-shorts/scripts/short.py preview work/demo.cpp || python3 cartoon-shorts/scripts/short.py sheet work/demo.cpp
-          find . -name '*.mp4' -o -name '*.jpg' | head -50
+          mkdir -p work && cp films/khokha.cpp work/
+          python3 cartoon-shorts/scripts/short.py sheet work/khokha.cpp
+          python3 cartoon-shorts/scripts/short.py preview work/khokha.cpp
+          find work -type f | head -50
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cartoon-shorts-test
           path: |
             work/out/**
-            **/sheet*.jpg
+            work/**/sheet*.jpg
             **/*.mp4
