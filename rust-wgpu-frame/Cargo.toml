@@ -1,0 +1,14 @@
+[package]
+name = "rust-wgpu-frame"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+wgpu = "22"
+pollster = "0.3"
+bytemuck = { version = "1", features = ["derive"] }
+glam = "0.29"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[profile.release]
+opt-level = 3
